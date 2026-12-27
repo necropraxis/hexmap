@@ -1,0 +1,66 @@
+---
+name: hexmap
+description: >-
+  Generate, edit, stock and export tabletop RPG wilderness hex maps. Use for
+  hexcrawls, old-school B/X regional maps, maps inspired by reference images,
+  referee keys, player handouts and existing hexmap projects.
+license: MIT
+metadata:
+  author: necropraxis
+  version: "0.1.0"
+---
+
+# Hexmap
+
+Run `scripts/hexmap.py` using Python 3.11+ and Pillow. PNG, JPG and
+project builds also need the Inkscape command line on PATH. No display,
+network or generative image model is needed. Resolve the script relative to
+this skill. Work in a separate writable output directory.
+
+## Make a map
+
+For a bare request run the script without arguments. Do not ask for a seed,
+size, theme, scale or output name. It makes a 53 by 34 flat-top greyscale
+referee PNG and a private project. No automatic stocking unless requested.
+
+1. Interpret the request using [the contract](references/contract.md).
+   For generation, use the explicit inputs and leave other fields unspecified.
+   For an existing project use edit and preserve all unspecified records.
+   Clarify a bare "ref" or an ambiguous source versus inspiration request.
+2. Use compact arguments or one JSON request. Pass each argument separately.
+   Never evaluate supplied text as shell code. A reference image is input
+   to terrain generation only. See [geography](references/geography.md).
+3. For edits, read the project instructions and [data guide](references/map-format.md).
+   Preview substantial changes with dry_run=true. Respect authored overrides,
+   discoveries and notes. Reroll only when explicitly asked.
+4. Read the JSON result. On error, fix the specific input or missing dependency
+   without substituting another format, view or generator. Check addresses,
+   rivers, visibility, file types and legibility. Open the generated map when
+   possible. Keep the seed in the private receipt.
+5. For a normal generation, deliver the image and a complete private project.
+   Preserve the directory tree if an archive is needed for transfer.
+   For a player handout, deliver only loose player files or the named
+   player exports. Never share the whole repository, referee HTML (even
+   switched to player mode), raw map data, key or log with players.
+
+## Examples
+
+Use the path to this skill's script in place of HEXMAP.
+
+```sh
+python3 "$HEXMAP"
+```
+
+```sh
+python3 "$HEXMAP" 24w 18h geography=islands water=0.65 stocking=bx seed=iron-7
+```
+
+```sh
+python3 "$HEXMAP" edit source=west-march view=pc output=png,html
+```
+
+Read [play guidance](references/wilderness-play.md) for exploration and
+[stocking](references/stocking.md) for B/X rolls. Use
+[symbols](references/symbols.md) for custom artwork. Keep personal details
+and original reference files out of the package and exports. Do not fetch
+external art. Do not recreate proprietary game assets or maps.

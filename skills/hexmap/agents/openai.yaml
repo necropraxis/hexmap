@@ -1,0 +1,13 @@
+interface:
+  display_name: Hexmap
+  short_description: Make and edit tabletop wilderness hex maps
+  default_prompt: Use $hexmap to create a wilderness map and an editable referee project.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

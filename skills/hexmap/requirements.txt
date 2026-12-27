@@ -1,0 +1,2 @@
+# Python >=3.11. For raster output also install the Inkscape 1.x executable.
+Pillow>=10.4

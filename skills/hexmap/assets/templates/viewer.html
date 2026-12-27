@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Wilderness map</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;color:#1e1e1e;background:#f8f8f6;font:14px/1.4 system-ui,sans-serif}
+header,nav,form,.group{display:flex;align-items:center;gap:8px}
+header{padding:12px 18px;flex-wrap:wrap;border-bottom:1px solid #bbb;background:#fff;position:relative;z-index:1}
+h1,h2{font:normal 24px/1.2 Georgia,serif;margin:0}
+h1{max-width:35ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#notice:not(:empty){font-size:11px;letter-spacing:.09em;text-transform:uppercase;background:#292929;color:white;padding:3px 6px}
+nav{margin-left:auto;gap:12px;flex-wrap:wrap}
+button,input,select,summary{font:inherit;color:inherit;background:white;border:1px solid #aaa;border-radius:4px;padding:6px 10px;height:35px}
+button,select,summary,label{cursor:pointer}
+button:hover,summary:hover,select:hover{background:#ecece9;border-color:#444}
+:focus-visible{outline:2px solid #111;outline-offset:2px}
+input[type=text]{font:16px monospace;width:7ch;text-align:center;padding:4px}
+form,.group{gap:4px}
+form button{background:#222;color:white;border-color:#222}
+form button:hover{background:#444}
+output{font-size:12px;min-width:6ch;text-align:center;font-variant-numeric:tabular-nums}
+details{position:relative}
+#layers,aside{background:white;border:1px solid #aaa;box-shadow:0 4px 15px #0002;border-radius:5px}
+#layers{position:absolute;top:41px;right:0;padding:8px 14px;width:165px;max-height:60vh;overflow:auto}
+label{display:flex;align-items:center;gap:8px;min-height:34px}
+label input{width:16px;height:16px;accent-color:#222}
+main{position:relative;flex:1;min-height:0}
+#sheet{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab;user-select:none}
+#sheet:focus-visible{outline-offset:-3px}
+#sheet svg{display:block;transform-origin:0 0;box-shadow:0 1px 9px #0002}
+[data-hex]{cursor:pointer}
+[data-hex]:hover{fill:#0001}
+#sheet.moving,#sheet.moving [data-hex]{cursor:grabbing}
+#sheet .selected{stroke:#111;stroke-width:var(--mark);fill:#0002}
+aside{position:absolute;top:12px;right:12px;width:min(300px,35%);max-height:calc(100% - 24px);padding:16px;overflow:auto;overflow-wrap:anywhere}
+aside button{float:right;font-size:20px;line-height:1}
+#entry{white-space:pre-wrap;margin-top:12px;line-height:1.55}
+@media(max-width:760px){
+ header{padding:8px 10px;gap:6px}h1{font-size:20px;max-width:45vw}select{margin-left:auto}
+ nav{width:100%;justify-content:space-between;gap:4px}nav button,summary{padding:6px 8px}
+ aside{inset:auto 8px 8px;width:auto;max-height:38%;padding:12px}
+}
+@media print{
+ @page{margin:8mm}
+ body{background:white;display:block;height:auto}header{padding:0 0 2mm;border:none}
+ h1{font-size:14pt}nav,select,aside,.hex-hits{display:none}
+ #notice:not(:empty){color:black;background:white;border:1px solid black}
+ #sheet{position:static}#sheet svg{transform:none!important;box-shadow:none;width:100%;height:88vh}
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Wilderness map</h1><span id="notice"></span>
+<nav aria-label="Map tools">
+<form><input type="text" required maxlength="4" inputmode="numeric" placeholder="0101" aria-label="Hex address"><button>Go</button></form>
+<div class="group"><button id="out" aria-label="Zoom out">&#8722;</button><output>100%</output><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit</button></div>
+<details><summary>Layers</summary><div id="layers"></div></details>
+<button id="print">Print</button>
+</nav>
+</header>
+<main>
+<div id="sheet" tabindex="0" aria-label="Map. Drag or use arrow keys to pan. Use plus and minus to zoom."></div>
+<aside hidden aria-live="polite"><button aria-label="Close inspection">&#215;</button><h2></h2><div id="entry"></div></aside>
+</main>
+<script id="payload" type="application/json">__HEXMAP_JSON__</script>
+<script>
+"use strict";
+const get = selector => document.querySelector(selector);
+const data = JSON.parse(get("#payload").textContent);
+const sheet = get("#sheet"), panel = get("aside"), field = get("form input"), menu = get("details");
+const modes = Object.keys(data.views), disabled = new Set();
+let view = modes.find(v => v !== "player") || "player", map, active, drag, x, y, scale, base;
+if (view !== "player") {
+  get("#notice").textContent = "Private";
+  if (modes.length > 1) addViewSelector();
+}
+function addViewSelector() {
+  const select = document.createElement("select");
+  select.setAttribute("aria-label","Map view");
+  for (const mode of modes) select.add(new Option(mode[0].toUpperCase()+mode.slice(1),mode));
+  select.value = view;
+  select.onchange = () => { view = select.value; load(); };
+  get("nav").before(select);
+}
+if (data.name) document.title = get("h1").textContent = data.name;
+function draw() {
+  map.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
+  get("output").textContent = Math.round(100*scale/base) + "%";
+}
+function fit() {
+  const {width, height} = map.viewBox.baseVal;
+  base = scale = Math.max(0.00001, Math.min(sheet.clientWidth/width, sheet.clientHeight/height)*.97);
+  x = (sheet.clientWidth-width*scale)/2; y = (sheet.clientHeight-height*scale)/2;
+  draw();
+}
+function zoom(factor, cx=sheet.clientWidth/2, cy=sheet.clientHeight/2) {
+  const next = Math.min(Math.max(8*base, 4), Math.max(.5*base, scale*factor));
+  x = cx-(cx-x)*next/scale; y = cy-(cy-y)*next/scale; scale = next; draw();
+}
+function inspect(addr, locate=false) {
+  if (active) active.classList.remove("selected");
+  active = addr && map.querySelector('[data-hex="'+addr+'"]');
+  panel.hidden = !active;
+  get("#entry").textContent = active ? data.views[view].info[addr] || "" : "";
+  get("h2").textContent = active ? "Hex " + addr : "";
+  panel.scrollTop = 0;
+  if (!active) return;
+  active.classList.add("selected");
+  const b = active.getBBox();
+  active.style.setProperty("--mark", String(.04*Math.min(b.width,b.height)));
+  if (locate) {
+    scale = Math.max(scale, 88/Math.min(b.width,b.height));
+    const phone = matchMedia("(max-width:760px)").matches;
+    x = (sheet.clientWidth-(phone ? 0 : panel.offsetWidth))/2 - (b.x+b.width/2)*scale;
+    y = (sheet.clientHeight-(phone ? panel.offsetHeight : 0))/2 - (b.y+b.height/2)*scale;
+    draw();
+  }
+}
+function load() {
+  const addr = active?.dataset.hex;
+  sheet.innerHTML = data.views[view].svg;
+  map = sheet.querySelector("svg");
+  get("#layers").replaceChildren();
+  for (const key of ["grid","water","coasts","rivers","roads","trails","symbols","addresses"]) {
+    const layer = map.querySelector(".hex-"+key);
+    if (!layer || !layer.childElementCount) continue;
+    const label = document.createElement("label"), box = document.createElement("input");
+    box.type = "checkbox"; box.checked = !disabled.has(key);
+    box.onchange = () => { if (box.checked) disabled.delete(key); else disabled.add(key); layer.style.display = box.checked ? "" : "none"; };
+    box.onchange(); label.append(box, key[0].toUpperCase()+key.slice(1)); get("#layers").append(label);
+  }
+  if (scale) draw(); else fit();
+  inspect(addr);
+}
+get("form").onsubmit = e => {
+  e.preventDefault();
+  if (!/^\d{4}$/.test(field.value) || !map.querySelector('[data-hex="'+field.value+'"]')) {
+    field.setCustomValidity("Enter a four-digit address on this map."); field.reportValidity(); return;
+  }
+  inspect(field.value,true);
+};
+field.oninput = () => field.setCustomValidity("");
+get("aside button").onclick = () => inspect();
+get("#in").onclick = () => zoom(1.35); get("#out").onclick = () => zoom(1/1.35);
+get("#fit").onclick = () => { inspect(); fit(); }; get("#print").onclick = () => window.print();
+sheet.onwheel = e => { e.preventDefault(); const r = sheet.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : 1/1.12, e.clientX-r.left,e.clientY-r.top); };
+sheet.onpointerdown = e => {
+  if (e.button || !e.isPrimary) return;
+  drag = {x,y,u:e.clientX,v:e.clientY,addr:e.target.closest("[data-hex]")?.dataset.hex};
+  sheet.setPointerCapture(e.pointerId);
+};
+sheet.onpointermove = e => {
+  if (!drag || !e.isPrimary) return;
+  const dx=e.clientX-drag.u, dy=e.clientY-drag.v;
+  if (!drag.moved && Math.hypot(dx,dy)<4) return;
+  drag.moved=true; sheet.classList.add("moving"); x=drag.x+dx; y=drag.y+dy; draw();
+};
+sheet.onpointerup = e => { if (e.isPrimary && drag && !drag.moved) inspect(drag.addr); };
+sheet.onlostpointercapture = () => { drag=null; sheet.classList.remove("moving"); };
+sheet.onkeydown = e => {
+  const d={ArrowLeft:[50,0],ArrowRight:[-50,0],ArrowUp:[0,50],ArrowDown:[0,-50]}[e.key];
+  if (d) { e.preventDefault(); x+=d[0]; y+=d[1]; draw(); }
+  if (e.key==="+" || e.key==="=") zoom(1.35); if (e.key==="-") zoom(1/1.35);
+};
+document.addEventListener("pointerdown",e => { if (!menu.contains(e.target)) menu.open=false; });
+document.addEventListener("keydown",e => { if (e.key==="Escape") { menu.open=false; inspect(); } });
+window.addEventListener("resize",fit);
+load();
+</script>
+</body>
+</html>
