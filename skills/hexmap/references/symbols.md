@@ -31,10 +31,71 @@ python3 "$H" edit source=west-march symbols=liguo1072 \
 python3 "$H" symbols=liguo1072 palette=greyscale output=svg
 ~~~
 
+## Choosing a pack
+
+~~~sh
+python3 "$H" --list-symbols
+~~~
+
+~~~sh
+python3 "$H" 12w 8h seed=coast symbols=./hotan1710.zip output=png
+~~~
+
+~~~sh
+python3 "$H" edit source=west-march copy_as=hill-country \
+    symbols=./hills.zip dry_run=true
+~~~
+
+The three built-ins are selected by ID. Each has its own drawing layout
+and route treatment. A path selects a custom pack with its manifest's
+base profile. Use the same path syntax for a folder or a ZIP. Capitalization
+of a path matters. Explicit external inputs are never registered globally.
+Existing B/X stocking, seeds, discovery and player visibility are unchanged.
+
+## Single-pack ZIP format
+
+Hexglyph's package command produces this format. Keep one top-level
+directory named for the manifest's name. Use 1 to 64 characters,
+starting with a lowercase ASCII letter and continuing with lowercase
+letters, digits or hyphens. The ZIP filename itself is unrestricted
+apart from its .zip extension. The contents are flat under that root.
+
+- pack.json is a UTF-8 manifest. Both existing schemas are supported.
+  Include a name for ZIP distribution. Plain directory packs may omit it.
+- Include just the referenced .svg and .png files. A null entry
+  represents a fill-only terrain. Omitted keys inherit from the base.
+- Include license.txt and provenance.txt with released artwork. These
+  optional inputs must be UTF-8 and are preserved when creating a project.
+- Use stored or DEFLATE entries, up to 32 members including any directory
+  entry. Limit the ZIP to 16 MiB and total expanded content to 32 MiB.
+  Each text file is limited to 64 KiB and each drawing to 4 MiB.
+- No links, encrypted members, duplicate or case-colliding member names,
+  other subdirectories, nested archives or undeclared files. A collection
+  ZIP with multiple packs is a distribution container. Supply a single
+  pack to the renderer.
+
+For example, hill.zip can contain hill/pack.json, hill/hills.svg,
+hill/license.txt and hill/provenance.txt. The manifest may name
+bw1981, color1991 or liguo1072 as its base. Folder and ZIP inputs share
+the same drawing checks. The renderer reads bounded data in memory,
+validates even unused drawings and closes the ZIP. No temporary
+extraction, network request or persistent cache is required.
+
+## Bundling artwork in a release
+
+Place a validated single-pack archive at assets/packs/ID.zip. Its ID,
+internal root and manifest name must agree. Core packs are mandatory.
+Reserve bx1981 for compatibility and custom for project-local artwork.
+Additional packs inherit from a core pack only. Rebuild and verify
+with --list-symbols, then check rendering and a portable campaign.
+Ordinary exports open only the chosen pack and its base. Fresh projects
+carry all bundled archives. Use a deterministic writer with sorted
+member paths, fixed ZIP timestamps and regular-file permissions.
+
 ## Reading the monochrome map
 
 The included bw1981 pack contains 22 original, monochrome ink drawings.
-Open its individual SVG files to see the legend. The drawings and address
+Inspect the individual SVGs inside assets/packs/bw1981.zip for the legend. The drawings and address
 numerals use the skill's MIT license. No proprietary game artwork or fonts
 are required.
 
@@ -113,7 +174,7 @@ Use transparent PNGs. Persisted native-color replacements use RGBA even
 when the initial export requests greyscale. No metadata is required.
 Always keep the original art and its license.
 
-See the bundled pack.json files for live examples. Style colors are paper,
+See pack.json inside the bundled ZIPs for live examples. Style colors are paper,
 ink, grid, river, road, trail, coast, offshore and deep. Fills is a mapping
 of terrain IDs to colors. grid_opacity ranges from 0 to 1. The grid,
 river, road, trail and coast widths use the suffix _width and are fractions

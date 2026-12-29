@@ -19,6 +19,14 @@
 
 ## Upgrading a campaign
 
+Hexmap 0.3.0 keeps campaign schema 2. Reading an existing map never
+replaces the campaign's own skill. A new project or explicit copy gets
+one ZIP per bundled pack under skills/hexmap/assets/packs/. For custom
+art, either a directory or a single-pack ZIP produces an editable
+symbols/ directory. Its manifest contains local filenames. The native
+drawings and any supplied license.txt and provenance.txt files stay
+with the project. Keep the original archive for redistribution.
+
 New projects use schema 2. It records canonical symbols, palette policy
 and stocking_grammar in settings. Compositional projects also store a
 top-level grammar object with the complete validated schema 1 text
@@ -30,7 +38,7 @@ no external input paths in the saved settings.
 
 Schema 1 remains readable and writable by the new CLI. Keep the original
 bundled skill for replay. Loose renders can change styles. To upgrade or
-persist a pack change, point H to the 0.2.0 script, keep your original,
+persist a pack change, point H to the 0.3.0 script, keep your original,
 and run these from the directory containing old-marches.
 
 ~~~sh

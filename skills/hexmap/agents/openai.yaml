@@ -1,6 +1,6 @@
 interface:
   display_name: Hexmap
-  short_description: Draw, stock and edit color, ink or monochrome wilderness hex maps
+  short_description: Draw and stock wilderness hex maps with custom symbol packs
   default_prompt: Use $hexmap to create a wilderness map and an editable referee project.
   icon_small: assets/icon.svg
   icon_large: assets/icon.svg

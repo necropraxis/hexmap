@@ -39,7 +39,8 @@ hexmap --request request.json    (or --request - for stdin)
   Generate a greyscale PNG and private project with no arguments.
   edit source=PROJECT [changes=JSON] [regenerate=geography,stocking]
   view=referee|player  orientation=flat|pointy  stocking=none|bx
-  symbols=bw1981|color1991|liguo1072|DIR  palette=auto|greyscale
+  symbols=bw1981|color1991|liguo1072|DIR|FILE.zip  palette=auto|greyscale
+  --list-symbols lists bundled packs, native palettes, drawing counts and sites
   stocking_grammar=classic|wilderness|FILE  edit source=PROJECT copy_as=SLUG
   geography=realistic|islands|tectonic|biome|reference  reference_image=FILE
   seed=TEXT  name=SLUG  destination=DIR  output=png,jpg,svg,html,repo
@@ -242,7 +243,7 @@ def request(raw):
             raise ValueError("Project is missing required settings")
         normalize_pairs([("name",doc["name"])])
         settings["symbols"]=render.canonical_name(settings["symbols"])
-        if settings["symbols"] not in (*render.PACKS,"custom"):
+        if settings["symbols"] not in (*render.bundled_names(),"custom"):
             raise ValueError("Invalid stored symbol identifier")
         if settings.get("stocking_grammar","classic") not in {"classic","custom","wilderness"}:
             raise ValueError("Invalid stored grammar identifier")
@@ -308,7 +309,7 @@ def request(raw):
         if src and not copy:
             doc["settings"]["hex_px"]=settings.get("hex_px",cfg["hex_px"])
             doc["settings"]["palette"]=settings.get("palette","auto")
-        if cfg["symbols"] not in render.PACKS:
+        if cfg["symbols"] not in render.bundled_names():
             doc["settings"]["symbols"]="custom"
         if doc["schema"]==1:
             doc["settings"].pop("stocking_grammar",None)
@@ -327,7 +328,12 @@ if __name__ == "__main__":
         print(VERSION)
     else:
         try:
-            print(json.dumps(request(cli(sys.argv[1:])),ensure_ascii=True,allow_nan=False))
+            if sys.argv[1:] == ["--list-symbols"]:
+                import render
+                result = {"version":VERSION, "packs":render.inventory()}
+            else:
+                result = request(cli(sys.argv[1:]))
+            print(json.dumps(result, ensure_ascii=True, allow_nan=False))
         except (ValueError, OSError, RuntimeError, KeyError, ImportError, TypeError, AttributeError, IndexError, OverflowError) as exc:
             if isinstance(exc, KeyError):
                 message = "Missing or invalid field: "+str(exc)

@@ -253,10 +253,9 @@ def bundle(target):
         ("references","contract.md geography.md grammar.md map-format.md stocking.md symbols.md wilderness-play.md"),
         ("assets/templates","AGENTS.md CODE_DISCIPLINE.md README.md")):
         required.extend(Path(folder)/name for name in names.split())
-    for name in render.PACKS:
-        required.append(Path("assets")/name/"pack.json")
-        pack=render.resolve_pack(name)
-        required.extend(path.relative_to(ROOT) for path in pack["files"].values() if path is not None)
+    for name in render.bundled_names():
+        render.resolve_pack(name)
+        required.append(Path("assets/packs") / (name + ".zip"))
     for relative in required:
         source = ROOT/relative
         if source.is_symlink() or not source.resolve().is_relative_to(ROOT):

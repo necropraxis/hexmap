@@ -48,8 +48,8 @@ class Maps(unittest.TestCase):
         self.run_cli("6w", "5h", "seed=42", "name=coast", "output=repo", "hex_px=72")
         project = self.out / "coast"
         embedded = project / "skills/hexmap"
-        for relative in ("SKILL.md","scripts/hexmap.py","scripts/grammar.py","assets/bw1981/pack.json",
-                         "assets/color1991/pack.json","assets/liguo1072/pack.json","references/grammar.md",
+        for relative in ("SKILL.md","scripts/hexmap.py","scripts/grammar.py","assets/packs/bw1981.zip",
+                         "assets/packs/color1991.zip","assets/packs/liguo1072.zip","references/grammar.md",
                          "assets/stocking/wilderness.json","agents/openai.yaml","assets/icon.svg"):
             self.assertEqual((ROOT/relative).read_bytes(),(embedded/relative).read_bytes())
         original = (project / "map.json").read_bytes()

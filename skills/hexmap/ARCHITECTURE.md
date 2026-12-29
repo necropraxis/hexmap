@@ -11,12 +11,15 @@ references/contract.md. The release version lives in SKILL.md.
 | stocking | load_grammar, compile_grammar, generate | grid, grammar |
 | grammar | compile_grammar, expand | None |
 | project | check_source, merge_hexes, preserve_stock, combine, apply_changes, validate_world, public_world, export | grid, render |
-| render | canonical_name, resolve_pack, validate_pack, copy_pack, svg, raster | grid |
+| render | bundled_names, inventory, canonical_name, resolve_pack, validate_pack, copy_pack, svg, raster | grid |
 
 The CLI validates source settings and controls generation order. Generation
 precedes requested edits. Preserve old rolls separately from text expansion.
 Project owns the snapshot, overlays, notes, export staging and packaging.
-Render owns manifest parsing and all artwork I/O. Filter the player world
+Render resolves directories and single-pack ZIPs into the same validated
+drawing data. Only render interprets pack members, inheritance, color
+and notices. Project copies whole bundled archives through its allowlist
+and asks render to persist custom overrides as editable native art. Filter the player world
 in project before invoking render. Native art remains independent of the
 output palette. Ordinary renders consume stored descriptions.
 

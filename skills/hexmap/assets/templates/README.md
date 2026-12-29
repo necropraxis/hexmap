@@ -22,7 +22,9 @@ See skills/hexmap/references/map-format.md for examples and recovery.
 Do not distribute the project folder to players.
 
 For a temporary alternate player rendering, select another pack. The
-options are bw1981, color1991 and liguo1072. Use palette=greyscale
+core options are bw1981, color1991 and liguo1072. Run the bundled
+script with --list-symbols for all options. A local single-pack ZIP or
+directory can also be supplied as symbols=PATH. Use palette=greyscale
 for monochrome output without changing stored artwork.
 
 ~~~sh

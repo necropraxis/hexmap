@@ -57,8 +57,9 @@ class Campaigns(unittest.TestCase):
 
     def test_golden(self):
         src,doc = self.legacy()
-        self.assertEqual(sha256(b"".join(p.read_bytes() for p in sorted(
-            (ROOT/"assets/bw1981").glob("*.svg")))).hexdigest(),
+        drawings = render.resolve_pack("bw1981")["drawings"]
+        ink = b"".join(data for name, data in sorted(drawings.values()))
+        self.assertEqual(sha256(ink).hexdigest(),
             "a025b82f38337059dc3e946171a079a2c460c4a05e58ac8258be234db4abcd83")
         before = snapshot(src)
         for view,expected in [

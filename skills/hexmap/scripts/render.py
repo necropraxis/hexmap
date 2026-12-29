@@ -2,7 +2,9 @@
 
 import base64
 from collections import deque
-import shutil
+import stat
+import zipfile
+import zlib
 import io
 import json
 import math
@@ -17,7 +19,14 @@ from PIL import Image, ImageColor, ImageChops
 from grid import center, dimensions, neighbors
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
-PACKS = ("bw1981","color1991","liguo1072")
+BASES = ("bw1981", "color1991", "liguo1072")
+PACK_ID = re.compile(r"[a-z][a-z0-9-]{0,63}")
+DRAWING = re.compile(r"[A-Za-z0-9_-]+\.(svg|png)")
+NOTICES = ("license.txt", "provenance.txt")
+TEXT_LIMIT = 64 * 1024
+ART_LIMIT = 4 * 1024 * 1024
+ARCHIVE_LIMIT = 16 * 1024 * 1024
+EXPANDED_LIMIT = 32 * 1024 * 1024
 EXTRA = ("capital","lighthouse","sacred-tree","red-tower","waterfall")
 TERRAINS = set("sea lake plains hills mountains forest marsh desert tundra jungle badlands volcano".split())
 HEX = re.compile(r"#[0-9a-fA-F]{3}(?:[0-9a-fA-F]{3})?")
@@ -43,11 +52,31 @@ DIGITS = (
 )
 
 
+def bundled_names():
+    """Check the inventory without opening unrelated archives."""
+    folder = ASSETS / "packs"
+    if folder.is_symlink() or not folder.is_dir():
+        raise ValueError("Missing or linked bundled pack directory")
+    names = set()
+    for path in folder.iterdir():
+        if path.suffix.lower() != ".zip":
+            continue
+        name = path.stem
+        if (path.is_symlink() or not path.is_file() or path.suffix != ".zip"
+                or not PACK_ID.fullmatch(name) or name in {"bx1981", "custom"} or name in names):
+            raise ValueError(f"Invalid or duplicate bundled pack: {path.name}")
+        names.add(name)
+    missing = set(BASES) - names
+    if missing:
+        raise ValueError("Missing bundled packs: " + ", ".join(sorted(missing)))
+    return tuple(sorted(names))
+
+
 def canonical_name(name):
     lower = name.lower()
     if lower == "bx1981":
         return "bw1981"
-    return lower if lower in PACKS else name
+    return lower if lower in bundled_names() else name
 
 
 def _unique(pairs):
@@ -59,11 +88,8 @@ def _unique(pairs):
     return result
 
 
-def _manifest(root):
-    path = root/"pack.json"
-    if root.is_symlink() or path.is_symlink() or not path.is_file() or path.stat().st_size > 65536:
-        raise ValueError("Expected a local symbol pack with pack.json (64 KiB maximum)")
-    doc = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
+def _manifest(data):
+    doc = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
     if not isinstance(doc,dict) or not isinstance(doc.get("symbols"),dict):
         raise ValueError("Expected a symbols object in pack.json")
     schema = doc.get("schema",1)
@@ -78,6 +104,116 @@ def _manifest(root):
     elif "style" in doc or "base" in doc:
         raise ValueError("Style and base require manifest schema 2")
     return doc
+
+
+def _read_file(path, limit):
+    if path.is_symlink() or not path.is_file() or path.stat().st_size > limit:
+        raise ValueError(f"Missing, linked or oversized file: {path.name}")
+    with path.open("rb") as stream:
+        data = stream.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError(f"Oversized file: {path.name}")
+    return data
+
+
+def _archive(path):
+    """Read one flat, named pack. Never use a member name as a filesystem path."""
+    data = _read_file(path, ARCHIVE_LIMIT)
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        entries = archive.infolist()
+        if not 1 <= len(entries) <= 32:
+            raise ValueError("Expected 1 to 32 ZIP members")
+        folder = None
+        files = {}
+        seen = set()
+        remaining = EXPANDED_LIMIT
+        for info in entries:
+            raw = info.orig_filename
+            root, slash, item = raw.partition("/")
+            if (not slash or not PACK_ID.fullmatch(root) or raw != info.filename
+                    or (folder is not None and folder != root)):
+                raise ValueError(f"Expected one flat pack directory: {raw!r}")
+            folder = root
+            if item.casefold() in seen:
+                raise ValueError(f"Duplicate ZIP member: {raw}")
+            seen.add(item.casefold())
+            if info.flag_bits & 1 or info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+                raise ValueError(f"Encrypted or unsupported compression: {raw}")
+            mode = stat.S_IFMT(info.external_attr >> 16)
+            if not item:
+                if mode not in (0, stat.S_IFDIR) or info.file_size:
+                    raise ValueError(f"Invalid pack directory: {raw}")
+            elif mode not in (0, stat.S_IFREG) or info.external_attr & 0x18:
+                raise ValueError(f"Expected a regular file: {raw}")
+            elif item != "pack.json" and item not in NOTICES and not DRAWING.fullmatch(item):
+                raise ValueError(f"Invalid pack member: {raw}")
+            limit = ART_LIMIT if DRAWING.fullmatch(item) else TEXT_LIMIT
+            limit = min(limit, remaining)
+            if info.file_size > limit:
+                raise ValueError(f"Pack size limit exceeded at {raw}")
+            with archive.open(info) as stream:
+                content = stream.read(limit + 1)
+            if len(content) > limit or len(content) != info.file_size:
+                raise ValueError(f"Invalid size for {raw}")
+            remaining -= len(content)
+            if item:
+                files[item] = content
+    if "pack.json" not in files:
+        raise ValueError("Missing pack.json")
+    doc = _manifest(files.pop("pack.json"))
+    if doc.get("name") != folder:
+        raise ValueError("Pack name must match the archive's internal directory")
+    return doc, files
+
+
+def _source(path):
+    """Normalize unpacked and archived sources to the same validated records."""
+    if path.is_symlink():
+        raise ValueError("Linked symbol packs are unsupported")
+    if path.is_dir():
+        doc = _manifest(_read_file(path / "pack.json", TEXT_LIMIT))
+        files = {}
+        for name in NOTICES:
+            item = path / name
+            if item.exists() or item.is_symlink():
+                files[name] = _read_file(item, TEXT_LIMIT)
+    elif path.suffix.lower() == ".zip":
+        doc, files = _archive(path)
+    else:
+        raise ValueError("Expected a local symbol directory or a single pack ZIP")
+    notices = {}
+    for name in NOTICES:
+        if name in files:
+            text = files.pop(name)
+            if "\x00" in text.decode("utf-8"):
+                raise ValueError(f"Invalid text in {name}")
+            notices[name] = text
+    drawings = {}
+    for key, name in doc["symbols"].items():
+        if key not in TERRAINS and key not in BUILT and (key not in EXTRA or doc.get("schema") != 2):
+            raise ValueError(f"Unknown symbol: {key}")
+        if name is None and key in TERRAINS and doc.get("schema") == 2:
+            drawings[key] = None
+            continue
+        if not isinstance(name, str) or not DRAWING.fullmatch(name):
+            raise ValueError(f"Expected a local SVG or PNG filename for {key}")
+        if name not in files:
+            if not path.is_dir():
+                raise ValueError(f"Missing symbol file: {name}")
+            files[name] = _read_file(path / name, ART_LIMIT)
+        drawings[key] = (name, files[name])
+    unexpected = files.keys() - set(doc["symbols"].values())
+    if unexpected:
+        raise ValueError("Undeclared drawings: " + ", ".join(sorted(unexpected)))
+    return doc, drawings, notices
+
+
+def _load(path):
+    try:
+        return _source(path)
+    except (zipfile.BadZipFile, EOFError, zlib.error, NotImplementedError, RecursionError,
+            ValueError, OSError) as exc:
+        raise ValueError(f"Invalid pack {path.name}: {exc}") from exc
 
 
 def _style(parent, style):
@@ -106,45 +242,46 @@ def _style(parent, style):
 
 
 def resolve_pack(selection):
-    """Resolve a builtin or a single layer of local overrides; paths retain case."""
-    name = canonical_name(selection) if isinstance(selection,str) else None
-    custom = name not in PACKS
-    local = _manifest(Path(selection)) if custom else None
-    base = local.get("base","bw1981") if custom else name
-    if not isinstance(base,str) or canonical_name(base) not in PACKS:
-        raise ValueError("Symbol base must be a bundled pack")
-    base = canonical_name(base)
-    root = ASSETS/base
-    bundled = _manifest(root)
-    if bundled.get("name") != base or "base" in bundled:
-        raise ValueError("Invalid bundled pack identity")
-    expected = TERRAINS | set(BUILT)
-    if base != "bw1981":
-        expected |= set(EXTRA)
-    if set(bundled["symbols"]) != expected:
-        raise ValueError(f"Incomplete bundled symbol inventory: {base}")
-    layers = [(root,bundled)]
-    if custom:
-        layers.append((Path(selection),local))
-    files, style = {}, DEFAULT_STYLE
-    for folder,doc in layers:
-        style = _style(style,doc.get("style",{}))
-        for key, filename in doc["symbols"].items():
-            if key not in expected and (key not in EXTRA or doc.get("schema") != 2):
-                raise ValueError(f"Unknown symbol: {key}")
-            if filename is None and key in TERRAINS and doc.get("schema")==2:
-                files[key]=None
-                continue
-            if not isinstance(filename,str) or not re.fullmatch(r"[A-Za-z0-9_-]+\.(svg|png)",filename):
-                raise ValueError(f"Expected a local SVG or PNG filename for {key}")
-            path = folder/filename
-            if path.is_symlink() or not path.is_file() or path.stat().st_size > 4194304:
-                raise ValueError(f"Missing or invalid symbol file: {filename}")
-            files[key] = path
-    pack = dict(name="custom" if custom else base,base=base,local=local,files=files,style=style,
-                modern=base!="bw1981" or (custom and local.get("schema")==2))
+    """Resolve a core pack or one set of overrides on a core base."""
+    name = canonical_name(selection) if isinstance(selection, str) else None
+    bundled = name in bundled_names()
+    path = ASSETS / "packs" / (name + ".zip") if bundled else Path(selection)
+    doc, drawings, notices = _load(path)
+    if bundled and doc.get("name") != name:
+        raise ValueError(f"Bundled pack identity mismatch: {name}")
+    if bundled and name in BASES:
+        base = name
+        expected = TERRAINS | set(BUILT)
+        if name != "bw1981":
+            expected.update(EXTRA)
+        if "base" in doc or set(drawings) != expected:
+            raise ValueError(f"Invalid built-in inventory: {name}")
+        style = _style(DEFAULT_STYLE, doc.get("style", {}))
+        modern = base != "bw1981"
+    else:
+        base = doc.get("base", "bw1981")
+        if not isinstance(base, str) or canonical_name(base) not in BASES:
+            raise ValueError("Symbol base must be bw1981, color1991 or liguo1072")
+        base = canonical_name(base)
+        parent = resolve_pack(base)
+        style = _style(parent["style"], doc.get("style", {}))
+        drawings = parent["drawings"] | drawings
+        modern = parent["modern"] or doc.get("schema") == 2
+    pack = dict(name=name if bundled else "custom", base=base, manifest=doc,
+                drawings=drawings, notices=notices, style=style, modern=modern,
+                source_kind="bundled" if bundled else "directory" if path.is_dir() else "zip")
     validate_pack(pack)
     return pack
+
+
+def inventory():
+    result = []
+    for name in bundled_names():
+        pack = resolve_pack(name)
+        marks = {key for key, item in pack["drawings"].items() if item is not None}
+        result.append(dict(name=name, palette=pack["native"], drawings=len(marks),
+                           sites=sorted(marks - TERRAINS)))
+    return result
 
 
 def _chromatic(color):
@@ -156,16 +293,16 @@ def validate_pack(pack):
     style=pack["style"]
     paints = list(style["fills"].values())+[v for v in style.values() if isinstance(v,str)]
     color=any(_chromatic(c) for c in paints)
-    for path in pack["files"].values():
-        if path is None:
+    for drawing in pack["drawings"].values():
+        if drawing is None:
             continue
-        if path.suffix == ".png":
-            img = _read_png(path, pack["modern"])
+        if drawing[0].endswith(".png"):
+            img = _read_png(drawing, pack["modern"])
             if img.mode == "RGBA":
                 r,g,b,_ = img.split()
                 color |= bool(ImageChops.difference(r,g).getbbox() or ImageChops.difference(g,b).getbbox())
         else:
-            art=_read_svg(path)[-1]
+            art=_read_svg(drawing)[-1]
             colored=any(_chromatic(v) for v in re.findall(r'#[0-9A-Fa-f]+',art))
             if colored and not pack["modern"]:
                 raise ValueError("Color SVG replacements require manifest schema 2")
@@ -179,65 +316,70 @@ def _paint(value, grey):
     return value
 
 
-def _read_png(path, color):
+def _read_png(drawing, color):
+    name, data = drawing
     try:
-        with Image.open(path,formats=["PNG"]) as im:
+        with Image.open(io.BytesIO(data),formats=["PNG"]) as im:
             if max(im.size)>2048 or im.is_animated:
-                raise ValueError(f"Expected a static PNG up to 2048 x 2048 in {path.name}")
+                raise ValueError(f"Expected a static PNG up to 2048 x 2048 in {name}")
             img=im.convert("RGBA" if color else "LA")
     except (OSError,Image.DecompressionBombError) as exc:
-        raise ValueError(f"Cannot read PNG symbol {path.name}") from exc
+        raise ValueError(f"Cannot read PNG symbol {name}") from exc
     img.info.clear()
     if img.getchannel("A").getextrema()[0] == 255:
-        raise ValueError(f"Expected a transparent PNG in {path.name}")
+        raise ValueError(f"Expected a transparent PNG in {name}")
     return img
 
 
-def copy_pack(pack,target):
-    """Store the native drawings, regardless of the requested export palette."""
-    doc=pack["local"]
+def copy_pack(pack, target):
+    """Save only native overrides and notices, regardless of the export palette."""
+    doc = pack["manifest"]
     target.mkdir()
     saved = {k:doc[k] for k in ("schema","base","style","license","author","name") if k in doc}
-    saved["symbols"]={}
+    saved["symbols"] = {}
     for key in doc["symbols"]:
-        path=pack["files"][key]
-        if path is None:
-            saved["symbols"][key]=None
+        drawing = pack["drawings"][key]
+        if drawing is None:
+            saved["symbols"][key] = None
             continue
-        dest=target/(key+path.suffix)
-        if path.suffix==".png":
-            _read_png(path,pack["native"]=="rgb").save(dest,format="PNG")
+        name, data = drawing
+        dest = target / (key + Path(name).suffix)
+        if name.endswith(".png"):
+            _read_png(drawing, pack["modern"]).save(dest, format="PNG")
         else:
-            shutil.copyfile(path,dest)
-        saved["symbols"][key]=dest.name
-    (target/"pack.json").write_text(json.dumps(saved,sort_keys=True,allow_nan=False), encoding="utf-8")
+            dest.write_bytes(data)
+        saved["symbols"][key] = dest.name
+    for name, data in pack["notices"].items():
+        (target / name).write_bytes(data)
+    (target / "pack.json").write_text(json.dumps(saved, sort_keys=True, allow_nan=False), encoding="utf-8")
     resolve_pack(target)
 
 
-def _read_svg(path, grey=False):
+def _read_svg(drawing, grey=False):
     """Read drawing primitives only. Do not pass third-party XML through to a viewer."""
-    raw = path.read_text(encoding="utf-8-sig")
+    name, data = drawing
+    raw = data.decode("utf-8-sig")
     if "<!" in raw or "<?" in raw or "&" in raw:
-        raise ValueError(f"SVG declarations and entities are not supported in {path.name}")
+        raise ValueError(f"SVG declarations and entities are not supported in {name}")
     try:
         root = ET.fromstring(raw)
     except ET.ParseError as e:
-        raise ValueError(f"Malformed SVG in {path.name}: {e}") from e
+        raise ValueError(f"Malformed SVG in {name}: {e}") from e
     if root.tag.removeprefix("{http://www.w3.org/2000/svg}") != "svg":
-        raise ValueError(f"Expected an SVG root in {path.name}")
+        raise ValueError(f"Expected an SVG root in {name}")
     viewbox = root.attrib.pop("viewBox", "").replace(",", " ").split()
     if len(viewbox) != 4:
-        raise ValueError(f"Expected a viewBox in {path.name}")
+        raise ValueError(f"Expected a viewBox in {name}")
     x, y, w, h = map(float, viewbox)
     if not all(math.isfinite(n) and abs(n) <= 1e6 for n in (x, y, w, h)) or min(w, h) < .01:
-        raise ValueError(f"Invalid viewBox in {path.name}")
+        raise ValueError(f"Invalid viewBox in {name}")
     root.tag = "g"
     for node in root.iter():
         node.tag = node.tag.removeprefix("{http://www.w3.org/2000/svg}")
         if node.tag not in {"g", "path", "polygon", "polyline", "rect", "circle", "ellipse", "line"}:
-            raise ValueError(f"Unsupported element in {path.name}: {node.tag}")
+            raise ValueError(f"Unsupported element in {name}: {node.tag}")
         if (node.text or "").strip() or (node.tail or "").strip():
-            raise ValueError(f"Unexpected SVG text in {path.name}")
+            raise ValueError(f"Unexpected SVG text in {name}")
         for attr, val in node.attrib.items():
             if attr in {"fill", "stroke"}:
                 ok = val in {"none", "white", "black"} or HEX.fullmatch(val)
@@ -257,15 +399,15 @@ def _read_svg(path, grey=False):
                              "stroke-linejoin": ("round", "bevel", "miter"),
                              "fill-rule": ("evenodd", "nonzero")}.get(attr, ())
             if not ok:
-                raise ValueError(f"Unsupported SVG attribute {attr} in {path.name}")
+                raise ValueError(f"Unsupported SVG attribute {attr} in {name}")
     return x, y, w, h, ET.tostring(root, encoding="unicode")
 
 
-def _symbol(path, ident, grey):
-    if path.suffix == ".svg":
-        x, y, w, h, art = _read_svg(path,grey)
+def _symbol(drawing, ident, grey):
+    if drawing[0].endswith(".svg"):
+        x, y, w, h, art = _read_svg(drawing,grey)
     else:
-        im = _read_png(path,not grey)
+        im = _read_png(drawing,not grey)
         buf = io.BytesIO()
         im.save(buf, format="PNG")
         data = base64.b64encode(buf.getvalue()).decode("ascii")
@@ -382,7 +524,7 @@ def _frame(out,width,height,d):
 
 def svg(config, world, pack):
     """The caller must filter sites and labels before passing a player map."""
-    files=pack["files"]
+    files=pack["drawings"]
     modern=pack["modern"]
     grey=config.get("palette") in ("greyscale","grayscale") or pack["native"]=="greyscale"
     style={k:_paint(v,grey) if isinstance(v,str) else v for k,v in pack["style"].items()}

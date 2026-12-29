@@ -37,7 +37,7 @@ Only keywords are case insensitive.
 | addressing | CCRR | CCRR |
 | palette | auto or greyscale (grayscale) | auto |
 | view (kind) | referee (dm, gm, ref), player (pc) | referee |
-| symbols | bw1981 (bx1981 alias), color1991, liguo1072 or local pack directory | bw1981 |
+| symbols | bw1981 (bx1981 alias), color1991, liguo1072, another bundled ID, local directory or single-pack ZIP | bw1981 |
 | copy_as | New project slug, edit only | absent |
 | geography | realistic, islands, tectonic, biome, reference (ref, reference-image) | realistic |
 | biome | any land terrain | required for biome |
@@ -67,6 +67,17 @@ or invert. Fog-of-war (fog, fogwar, fogofwar) is reserved and returns
 unsupported_view. It does not reveal or track terrain incrementally.
 
 ## Art, generation and copies
+
+Run --list-symbols by itself to list the bundled IDs in a JSON receipt.
+Each record contains name, palette, drawings (effective drawing count,
+excluding fill-only terrain) and sites (supported site IDs). This command
+validates all bundled packs. It does not generate a map or write files.
+
+Use symbols=./atlas.zip for a local single-pack ZIP. The archive name can
+differ from the pack ID inside it. The returned and saved identifier is
+custom for either type of external source. See symbols.md for the archive
+contract. In a project the editable drawings and available notices travel
+with the map. A loose render retains no dependency on the source archive.
 
 Use an explicit path such as ./color1991 to select a local pack whose
 directory name matches a bundled identifier. Paths are relative to the
@@ -132,7 +143,7 @@ python3 "$H" edit source=west-march regenerate=stocking stocking=bx stocking_see
 Read one JSON receipt on standard output. Artifact paths are relative to
 destination except an existing project, which stays at source. Exit 2 and
 a JSON error on standard error indicate failure. Resolve the input issue
-before retrying. Use --help and --version for discovery.
+before retrying. Use --help, --list-symbols and --version for discovery.
 
 PNG is lossless and JPG uses lossy compression. Both use the resolved palette at
 300 dpi. Above 85 megapixels, lower hex_px or request only SVG or HTML.
