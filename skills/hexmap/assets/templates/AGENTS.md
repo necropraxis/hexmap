@@ -11,3 +11,7 @@ without an explicit request. Rebuild exports after a change. Inspect the
 player output separately. Treat the entire project as referee-only.
 Do not include personal details or source photographs. Do not overwrite
 the bundled skill when refreshing a project.
+
+Keep rendered palette overrides separate from native symbols. Preserve
+the grammar snapshot. Use copy_as for persistent changes of pack and
+explicit regenerate=stocking for grammar changes.

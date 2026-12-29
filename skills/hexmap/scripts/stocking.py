@@ -1,5 +1,9 @@
 """Independent B/X-style rolls. See references/stocking.md for the table."""
 
+import json
+from pathlib import Path
+
+import grammar as text_engine
 from grid import rng
 
 
@@ -45,7 +49,7 @@ def _settlement(dice, addr, kind):
             "label": start + end, "priority": 10}
 
 
-def generate(cfg, hexes):
+def generate(cfg, hexes, grammar=None):
     """Return sparse stocking records and sites. Omit unstocked water and bare empties."""
     stock, sites = {}, {}
     if cfg["stocking"] == "none":
@@ -89,4 +93,69 @@ def generate(cfg, hexes):
         stock[addr] = {"result": result, "treasure": treasure, "detail": detail, **extra}
         sites[sid] = {"at": addr, "type": kind, "access": access, "known": False,
                       "label": label, "priority": 10}
+    if grammar is not None:
+        for addr, record in stock.items():
+            site = sites["bx-" + addr]
+            record["detail"] = _description(grammar, seed, addr, hexes[addr], site, record)
     return stock, sites
+
+
+def _unique(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"grammar: duplicate key {key!r}")
+        result[key] = value
+    return result
+
+
+def load_grammar(selection):
+    """Read one local or bundled document. Retain the source JSON for portable replay."""
+    if selection == "wilderness":
+        path = Path(__file__).resolve().parents[1] / "assets/stocking/wilderness.json"
+    else:
+        path = Path(selection)
+    if not path.is_file():
+        raise ValueError("grammar: expected a local JSON file")
+    with path.open("rb") as f:
+        data = f.read(65537)
+    if len(data) > 65536:
+        raise ValueError("grammar: exceeds 64 KiB")
+    try:
+        doc = json.loads(data.decode("utf-8"), object_pairs_hook=_unique)
+    except (json.JSONDecodeError, UnicodeError, RecursionError) as exc:
+        raise ValueError("grammar: invalid UTF-8 JSON document") from exc
+    compile_grammar(doc)
+    return doc
+
+
+def compile_grammar(doc):
+    rules = text_engine.compile_grammar(doc)
+    missing = {"lair", "hazard", "trick", "settlement", "cache", "reward"} - rules.keys()
+    if missing:
+        raise ValueError("grammar: missing root(s): " + ", ".join(sorted(missing)))
+    for name, rule in rules.items():
+        if name.split("_", 1)[0] in ("lair", "hazard", "cache"):
+            if rule.max_bytes + 1 + rules["reward"].max_bytes > 1024:
+                raise ValueError(f"grammar: {name} with reward may exceed 1024 bytes")
+    return rules
+
+
+def _description(rules, seed, addr, cell, site, record):
+    root = record.get("special", record["result"])
+    if root == "empty":
+        root = "cache"
+    kind = site["type"]
+    terrain = cell["terrain"]
+    context = dict(site=site["label"], address=addr, terrain=terrain, cover=cell.get("cover") or "",
+                   kind=kind, base=record["detail"])
+    for name in (f"{root}_{kind}_{terrain}", f"{root}_{kind}", root):
+        if name in rules:
+            break
+    detail = text_engine.expand(rules, name, context, rng(seed, "stock-text-v1", addr, "detail"))
+    if record["treasure"]:
+        reward = text_engine.expand(rules, "reward", context, rng(seed, "stock-text-v1", addr, "reward"))
+        detail += " " + reward
+    if len(detail.encode()) > 1024:
+        raise ValueError(f"grammar: description at {addr} exceeds 1024 bytes")
+    return detail

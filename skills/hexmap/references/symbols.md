@@ -1,8 +1,39 @@
 # Drawing and symbol packs
 
-## Reading the map
+## Pack selection
 
-The included bx1981 pack contains 22 original, monochrome ink drawings.
+- bw1981 preserves the 22 original monochrome drawings and layout.
+- color1991 uses flat fills and compact silhouettes. Sea, lake, plains and
+  desert are intentionally fill-only. Forest cover on a hill keeps the
+  hill's ochre fill. Sea one step from land is pale, two to three steps
+  offshore is medium, and the remainder is deep. Lakes stay pale.
+- liguo1072 uses original layered washes, curled contours, hooked pines,
+  small pavilions and quiet open ground. The silk palette is RGB.
+
+Both new packs support five additional site types for manual placement:
+capital, lighthouse, sacred-tree, red-tower and waterfall. Equal priorities
+use capital first, the standard order below, then lighthouse, sacred-tree,
+red-tower and waterfall. A type without art stays in the inspector.
+The five additional types are never added automatically.
+
+Use these commands with H set to the script.
+
+~~~sh
+python3 "$H" 24w 18h symbols=color1991 seed=atlas
+~~~
+
+~~~sh
+python3 "$H" edit source=west-march symbols=liguo1072 \
+    view=player output=png,html
+~~~
+
+~~~sh
+python3 "$H" symbols=liguo1072 palette=greyscale output=svg
+~~~
+
+## Reading the monochrome map
+
+The included bw1981 pack contains 22 original, monochrome ink drawings.
 Open its individual SVG files to see the legend. The drawings and address
 numerals use the skill's MIT license. No proprietary game artwork or fonts
 are required.
@@ -52,7 +83,45 @@ print a crop. Fit-to-page of a full 53 by 34 map makes addresses very small.
 The SVG is scalable. Set its physical print width explicitly to match the
 raster (pixel width divided by 300 inches).
 
-## Replacing drawings
+## Color and translucent artwork
+
+Schema 2 manifests add optional base and style. Base defaults to bw1981
+and must name one bundled pack. Omitted drawings inherit, while a null
+terrain draws only the fill. The symbols object is required. For example:
+
+~~~json
+{
+  "schema": 2,
+  "name": "watch",
+  "base": "color1991",
+  "style": {
+    "ink": "#28231c",
+    "fills": {"plains": "#a9cc75"},
+    "grid_opacity": 0.23
+  },
+  "symbols": {"tower": "watch.png", "hills": "hills.svg"}
+}
+~~~
+
+~~~sh
+python3 "$H" symbols=./watch seed=valley output=repo
+~~~
+
+Use #RGB or #RRGGBB paint. SVG opacity, stroke-opacity and fill-opacity
+are decimals from 0 to 1. Other shape and file restrictions below apply.
+Use transparent PNGs. Persisted native-color replacements use RGBA even
+when the initial export requests greyscale. No metadata is required.
+Always keep the original art and its license.
+
+See the bundled pack.json files for live examples. Style colors are paper,
+ink, grid, river, road, trail, coast, offshore and deep. Fills is a mapping
+of terrain IDs to colors. grid_opacity ranges from 0 to 1. The grid,
+river, road, trail and coast widths use the suffix _width and are fractions
+of hex_px greater than 0 and at most 0.3. frame is boolean. New packs use
+a single shared grid edge, rounded shores and fill-matched clearances.
+Player single marks have extra space. Pairs retain the original two slots.
+
+## Replacing drawings with a legacy manifest
 
 Set symbols to a local directory containing pack.json and individual art
 files. Only include entries to replace. The bundled pack supplies the rest.
@@ -89,3 +158,15 @@ and its exports. Keep any required credits and license notices with them.
   Check a two-symbol hex at final print size. Prepare full-background
   hex tiles as individual transparent marks before use. This format does
   not directly import native Hex Kit, Worldographer or Tiled projects.
+
+## Art references
+
+The color atlas uses the supplied color1991 visual specification.
+The ink pack interprets features of the following historical landscapes
+at symbol scale. It does not embed or trace museum images.
+
+- Guo Xi, Early Spring (1072). https://artsandculture.google.com/asset/0gEYL451TLg-OA
+- Guo Xi, Old Trees, Level Distance. https://www.metmuseum.org/art/collection/search/39668
+- Clearing Autumn Skies over Mountains and Valleys, traditionally attributed to Guo Xi. https://asia-archive.si.edu/object/F1916.538/
+- Yao Yanqing, Traveling through Snow-Covered Mountains. https://www.metmuseum.org/art/collection/search/39549
+- Wang Hui, Snow Clearing: Landscape after Li Cheng. https://www.metmuseum.org/art/collection/search/40021

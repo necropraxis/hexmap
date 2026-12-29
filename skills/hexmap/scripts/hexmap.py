@@ -12,12 +12,12 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^  version: "([^"]+)"', (ROOT / "SKILL.md").read_text(encoding="utf-8"), re.M)[1]
 DEFAULTS = dict(width=53, height=34, orientation="flat-top", addressing="CCRR",
-                palette="greyscale", view="referee", symbols="bx1981",
+                palette="auto", view="referee", symbols="bw1981", stocking_grammar="classic",
                 geography="realistic", water=0.25, climate="temperate", relief="mixed",
                 stocking="none", hex_px=150, strength=0.65, fit="contain", invert=False)
 LAND = "plains hills mountains forest marsh desert tundra jungle badlands volcano".split()
 ENUMS = {
-    "action": "generate edit", "orientation": "flat-top pointy-top", "palette": "greyscale",
+    "action": "generate edit", "orientation": "flat-top pointy-top", "palette": "auto greyscale",
     "view": "referee player fog-of-war", "stocking": "none bx", "addressing": "CCRR",
     "geography": "realistic tectonic islands biome reference", "climate": "cold temperate hot dry",
     "relief": "low mixed high", "fit": "contain cover", "biome": " ".join(LAND),
@@ -33,12 +33,14 @@ ALIASES = {
     "addressing": {"ccrr":"CCRR"},
 }
 EXTRA = {"action","seed","stocking_seed","biome","source","name","reference_image","output",
-         "destination","changes","regenerate","dry_run"}
+         "destination","changes","regenerate","dry_run","copy_as"}
 HELP = """hexmap [generate|edit] [53 34 | 53w 34h] [key=value ...]
 hexmap --request request.json    (or --request - for stdin)
   Generate a greyscale PNG and private project with no arguments.
   edit source=PROJECT [changes=JSON] [regenerate=geography,stocking]
   view=referee|player  orientation=flat|pointy  stocking=none|bx
+  symbols=bw1981|color1991|liguo1072|DIR  palette=auto|greyscale
+  stocking_grammar=classic|wilderness|FILE  edit source=PROJECT copy_as=SLUG
   geography=realistic|islands|tectonic|biome|reference  reference_image=FILE
   seed=TEXT  name=SLUG  destination=DIR  output=png,jpg,svg,html,repo
   dry_run=true checks the request without writing. See references/contract.md."""
@@ -55,7 +57,12 @@ def unique(pairs):
 
 def read_json(path):
     content = sys.stdin.read() if str(path) == "-" else Path(path).read_text(encoding="utf-8")
-    return json.loads(content, object_pairs_hook=unique)
+    def strict(pairs):
+        obj = unique(pairs)
+        if len(obj)!=len(pairs):
+            raise ValueError("Duplicate JSON property")
+        return obj
+    return json.loads(content, object_pairs_hook=strict)
 
 
 def cli(args):
@@ -143,8 +150,10 @@ def normalize_pairs(pairs):
             raise ValueError(f"{k} requires nonempty text")
         elif k in ("seed","stocking_seed") and len(v.encode()) > 128:
             raise ValueError("Seed exceeds 128 bytes")
-        elif k == "name" and (len(v)>64 or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*",v)):
+        elif k in ("name","copy_as") and (len(v)>64 or not re.fullmatch("[a-z0-9]+(-[a-z0-9]+)*",v)):
             raise ValueError("Use a short lowercase kebab-case name")
+        if k=="stocking_grammar" and v.lower() in {"classic","wilderness"}:
+            v=v.lower()
         result.append((k,v))
     return unique(result)
 
@@ -170,14 +179,50 @@ def prepare(raw):
         raise ValueError("regenerate is only available for edit")
     if edit and "name" in r:
         raise ValueError("An existing project cannot be renamed with edit")
+    if "copy_as" in r:
+        if not edit or set(r)-{"action","source","copy_as","symbols","palette","hex_px","destination","dry_run","output"}:
+            raise ValueError("copy_as requires an edit with only presentation and destination options")
+        if r.setdefault("output",["repo"]) != ["repo"]:
+            raise ValueError("Use output=repo for copy_as")
     return r
+
+
+def _grammar(doc, cfg, r, new):
+    import stocking
+    mode = cfg["stocking_grammar"]
+    if cfg["stocking"]=="none":
+        if "stocking_grammar" in r:
+            raise ValueError("stocking_grammar requires stocking=bx")
+        cfg["stocking_grammar"]=mode="classic"
+    changing = new or "stocking" in r.get("regenerate",[])
+    if not changing and "stocking_grammar" in r:
+        raise ValueError("Specifying a grammar requires regenerate=stocking")
+    if mode=="classic":
+        if not changing and "grammar" in doc:
+            raise ValueError("Unexpected grammar snapshot")
+        doc.pop("grammar",None)
+        return None
+    if doc["schema"]==1:
+        raise ValueError("Use copy_as to upgrade before enabling compositional stocking")
+    if "stocking_grammar" in r:
+        doc["grammar"]=stocking.load_grammar(mode)
+        cfg["stocking_grammar"]="wilderness" if mode=="wilderness" else "custom"
+    if "grammar" not in doc:
+        raise ValueError("Missing grammar snapshot")
+    return stocking.compile_grammar(doc["grammar"])
 
 
 def request(raw):
     import geography
     import stocking
     import project
+    import render
     r = prepare(raw)
+    copy = "copy_as" in r
+    if "symbols" in r:
+        if r["symbols"].lower()=="bx1981":
+            r["legacy_alias"]=True
+        r["symbols"]=render.canonical_name(r["symbols"])
     src = None
     settings = {}
     regen = r.get("regenerate",[])
@@ -190,13 +235,25 @@ def request(raw):
         project.check_source(src)
         doc = read_json(src/"map.json")
         edits = read_json(src/"edits.json")
-        if doc.get("schema") != 1 or doc.get("created_with") is None:
+        if type(doc.get("schema")) is not int or doc["schema"] not in (1,2) or doc.get("created_with") is None:
             raise ValueError("Unsupported map schema")
         settings = normalize_pairs(doc["settings"].items())
         if not {"seed","width","height","orientation","symbols","stocking"} <= settings.keys():
             raise ValueError("Project is missing required settings")
         normalize_pairs([("name",doc["name"])])
-        for k in ("width","height","orientation","symbols"):
+        settings["symbols"]=render.canonical_name(settings["symbols"])
+        if settings["symbols"] not in (*render.PACKS,"custom"):
+            raise ValueError("Invalid stored symbol identifier")
+        if settings.get("stocking_grammar","classic") not in {"classic","custom","wilderness"}:
+            raise ValueError("Invalid stored grammar identifier")
+        if doc["schema"]==1 and (settings["symbols"] not in ("bw1981","custom") or
+                "grammar" in doc or "stocking_grammar" in settings):
+            raise ValueError("Incompatible schema 1 settings")
+        if "symbols" in r and (r["symbols"] != settings["symbols"] or r["symbols"]=="custom"):
+            if not copy and (r.get("changes") or regen or "repo" in r.get("output",["repo"] if r.get("view")!="player" else ["png"])):
+                raise ValueError("Use copy_as or a loose export to change symbol packs")
+            r.setdefault("palette","auto")
+        for k in ("width","height","orientation"):
             if k in r and r[k] != settings[k]:
                 raise ValueError(f"Changing {k} requires a new project")
         for key in ("seed","water","relief","climate","geography","biome","strength","fit","invert","reference_image"):
@@ -206,10 +263,14 @@ def request(raw):
             if key in r and r[key] != settings.get(key) and "stocking" not in regen:
                 raise ValueError(f"Changing {key} requires regenerate=stocking")
     else:
-        doc = {"schema":1, "created_with":VERSION, "base":{}}
+        doc = {"schema":2, "created_with":VERSION, "base":{}}
         edits = {k:{} for k in ("hexes","sites","lines","stock")}
     cfg = DEFAULTS | settings | {k:v for k,v in r.items() if k in DEFAULTS or k in ("seed","stocking_seed","biome")}
     cfg.setdefault("seed",secrets.token_hex(8))
+    compiled=_grammar(doc,cfg,r,src is None)
+    if copy:
+        doc["name"]=r["copy_as"]
+        doc["schema"]=2
     if src is None:
         doc["name"] = r.get("name", "wilds-"+hashlib.sha256(cfg["seed"].encode()).hexdigest()[:8])
     if cfg["geography"] != "biome":
@@ -234,7 +295,7 @@ def request(raw):
         doc["base"].update(hexes=hexes,lines=lines)
     if not src or "stocking" in regen:
         terrain = project.merge_hexes(doc["base"]["hexes"],edits["hexes"])
-        stock,sites = stocking.generate(cfg,terrain)
+        stock,sites = stocking.generate(cfg,terrain,compiled)
         if src:
             project.preserve_stock(src, doc["base"], edits, stock, sites)
         doc["base"].update(stock=stock,sites=sites)
@@ -242,11 +303,20 @@ def request(raw):
     if r.get("changes"):
         project.apply_changes(world,edits,r["changes"],cfg)
     project.validate_world(world,cfg)
-    if src is None or regen:
-        doc["settings"] = {k:v for k,v in cfg.items() if k not in ("view","hex_px")}
-        doc["settings"]["hex_px"] = settings.get("hex_px",cfg["hex_px"])
-        doc["settings"]["symbols"] = "bx1981" if cfg["symbols"]=="bx1981" else "custom"
-        doc["generated_with"] = VERSION
+    if src is None or regen or copy:
+        doc["settings"] = {k:v for k,v in cfg.items() if k != "view"}
+        if src and not copy:
+            doc["settings"]["hex_px"]=settings.get("hex_px",cfg["hex_px"])
+            doc["settings"]["palette"]=settings.get("palette","auto")
+        if cfg["symbols"] not in render.PACKS:
+            doc["settings"]["symbols"]="custom"
+        if doc["schema"]==1:
+            doc["settings"].pop("stocking_grammar",None)
+            doc["settings"]["palette"]="greyscale"
+            if cfg["symbols"]=="bw1981":
+                doc["settings"]["symbols"]="bx1981"
+        if not copy:
+            doc["generated_with"]=VERSION
     return project.export(doc,edits,world,cfg,r,src,VERSION)
 
 
@@ -258,7 +328,7 @@ if __name__ == "__main__":
     else:
         try:
             print(json.dumps(request(cli(sys.argv[1:])),ensure_ascii=True,allow_nan=False))
-        except (ValueError, OSError, RuntimeError, KeyError, ImportError, TypeError, AttributeError, IndexError) as exc:
+        except (ValueError, OSError, RuntimeError, KeyError, ImportError, TypeError, AttributeError, IndexError, OverflowError) as exc:
             if isinstance(exc, KeyError):
                 message = "Missing or invalid field: "+str(exc)
             elif isinstance(exc, OSError):

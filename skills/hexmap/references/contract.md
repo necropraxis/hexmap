@@ -35,9 +35,10 @@ Only keywords are case insensitive.
 | width, height | integers 1 to 99 each | 53, 34 |
 | orientation | flat-top (flat), pointy-top (pointy) | flat-top |
 | addressing | CCRR | CCRR |
-| palette | greyscale (grayscale) | greyscale |
+| palette | auto or greyscale (grayscale) | auto |
 | view (kind) | referee (dm, gm, ref), player (pc) | referee |
-| symbols | bx1981 or local pack directory | bx1981 |
+| symbols | bw1981 (bx1981 alias), color1991, liguo1072 or local pack directory | bw1981 |
+| copy_as | New project slug, edit only | absent |
 | geography | realistic, islands, tectonic, biome, reference (ref, reference-image) | realistic |
 | biome | any land terrain | required for biome |
 | water | fraction 0 to 1 | 0.25 |
@@ -47,6 +48,7 @@ Only keywords are case insensitive.
 | strength, fit, invert | fraction, contain or cover, boolean | 0.65, contain, false |
 | seed | nonempty string up to 128 UTF-8 bytes | random, retained |
 | stocking | none, bx (b52) | none |
+| stocking_grammar | classic, wilderness or local JSON file | classic |
 | stocking_seed | same type as seed | seed |
 | hex_px | integer 64 to 300 across opposite flats | 150 |
 | output | list of png (image), jpg (jpeg), svg, html, repo | png and repo for referee, png for player |
@@ -63,6 +65,37 @@ implies reference mode. Reject conflicting inputs, unknown keys and
 unsupported combinations. Only reference mode accepts strength, fit
 or invert. Fog-of-war (fog, fogwar, fogofwar) is reserved and returns
 unsupported_view. It does not reveal or track terrain incrementally.
+
+## Art, generation and copies
+
+Use an explicit path such as ./color1991 to select a local pack whose
+directory name matches a bundled identifier. Paths are relative to the
+working directory. bx1981 is a deprecated input alias for bw1981. It is
+not a directory alias. B/X rolls still use stocking=bx or stocking=b52.
+
+A current request's explicit palette wins. Otherwise switching packs
+selects auto, even on a greyscale legacy project. With no pack switch the
+saved policy applies, defaulting to auto. A temporary output override
+does not change the saved policy. Auto chooses the native palette of the
+resolved pack before audience filtering. Use bw1981 for high-contrast
+monochrome. A greyscale conversion can collapse different colors to
+similar tones.
+
+A loose export (no repo, changes or regenerate) can use any pack. A
+persistent pack switch requires copy_as. Run copy_as with the NEW skill.
+It accepts source, destination, copy_as, symbols, palette, hex_px,
+dry_run and output=repo. The default destination is the source's parent.
+Use a new slug, outside the source. Apply other edits and regeneration
+separately. See map-format.md for the source data copied.
+
+Use stocking_grammar only with bx. On edit, specify regenerate=stocking
+to replace the current grammar. Omit stocking_grammar on a reroll to
+reuse the stored grammar. Standalone player receipts omit the seed and
+stocking settings. Private receipts include schema, symbols, resolved
+palette (rgb or greyscale), stocking and stocking_grammar. Dry runs check
+the request, grammar, selected artwork, limits and target before writing
+or rasterizing. They do not perform a rendering or check available disk
+space. A project always contains private material.
 
 ## Examples
 
@@ -101,7 +134,7 @@ destination except an existing project, which stays at source. Exit 2 and
 a JSON error on standard error indicate failure. Resolve the input issue
 before retrying. Use --help and --version for discovery.
 
-PNG is lossless and JPG uses lossy compression. Both are greyscale at
+PNG is lossless and JPG uses lossy compression. Both use the resolved palette at
 300 dpi. Above 85 megapixels, lower hex_px or request only SVG or HTML.
 An SVG needs no network or fonts. HTML includes its own script and data.
 Select a hex or enter its address. Drag to pan. Zoom with buttons or the

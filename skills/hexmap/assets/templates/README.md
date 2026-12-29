@@ -20,3 +20,15 @@ edits.json. Put private prose in key.md, with headings like "## 0302".
 Record events in play.md. Keep the exports directory for generated files.
 See skills/hexmap/references/map-format.md for examples and recovery.
 Do not distribute the project folder to players.
+
+For a temporary alternate player rendering, select another pack. The
+options are bw1981, color1991 and liguo1072. Use palette=greyscale
+for monochrome output without changing stored artwork.
+
+~~~sh
+python3 skills/hexmap/scripts/hexmap.py edit source=. \
+    symbols=color1991 view=player output=svg
+~~~
+
+For stocking options see skills/hexmap/references/grammar.md. Back up
+before an explicit reroll. Stored descriptions are private.

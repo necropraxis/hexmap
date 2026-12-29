@@ -4,6 +4,15 @@ Use `stocking=none` for geography alone. Select `stocking=bx` (alias
 `b52`) to create adventure prompts. These are starting points. Decide the
 inhabitants, rewards, clues and consequences as the party approaches.
 
+## Choose a prompt source
+
+Use stocking_grammar=classic (the default) for the original descriptions,
+stocking_grammar=wilderness for compositional prompts, or a local JSON
+file to supply original rules. All three use identical dice and site
+records. Only the private detail changes. Supply a grammar only with
+active B/X stocking. See [grammar authoring](grammar.md) for examples,
+the supported Tracery subset and portable replay.
+
 ## How to read the rolls
 
 Each eligible land hex gets an independent d6. Use a fresh treasure die

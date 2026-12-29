@@ -1,0 +1,186 @@
+{
+  "schema": 1,
+  "rules": {
+    "lair": [
+      "#band.capitalize# have taken #captive.a# hostage. Listen for #signal#. It means the prisoner has worked loose a hand.",
+      "#band.capitalize# are arguing over a captured map. One faction wants to trade it for #need#.",
+      "#band.capitalize# are waiting for a courier. Their countersign is '#password#'.",
+      "#band.capitalize# sort stolen cargo by lamplight. #entry.capitalize# leads past the sentry.",
+      "A family of #beast# guards its young. The adults hunt #hour#. The smell of #scent# masks a stranger's trail.",
+      "A hunter sets snares for #beast# and has caught #captive.a# instead. The creatures are circling back from the #direction#."
+    ],
+    "lair_tower": [
+      "#keeper.a.capitalize# rings the bell #count# to call #band#. Wet wool stuffed inside the bell deadens it.",
+      "#band.capitalize# have hauled their prisoners up to the belfry. A line of knotted #cloth# hangs out of the window.",
+      "#keeper.a.capitalize# strips the bell of its bronze. Each hammer blow wakes one of the #number# stone guards below. Their captain calls for #need#.",
+      "The bell speaks in the voice of #captive.a#. #band.capitalize# take turns holding the clapper still. They will leave if someone takes their place."
+    ],
+    "lair_ruins": [
+      "#band.capitalize# keep their captives in the old baths. A drain in the plunge pool carries whispers from the cell of #captive.a#.",
+      "A family of #beast# sleeps on the mosaic floor #hour#. Only the #color# tiles creak.",
+      "#band.capitalize# have plugged every drain but one. Their prisoners can pull the plug if they hear #signal#.",
+      "A gang of bathers with borrowed faces invites strangers in. Putting #substance# in the water restores the last victim's face."
+    ],
+    "lair_dungeon": [
+      "The cellar floor gives way to a buried hall. #band.capitalize# are levering up the flagstones. They need #need#.",
+      "#band.capitalize# pass stolen dispatches through a hole in the cellar wall. A scrap of #cloth# marks the loose brick.",
+      "#beast.capitalize# drag their prey through a crack behind the shelves. Their young have learned to imitate #sound#.",
+      "A mason opens a sealed stair #hour#. #band.capitalize# hold the mason's child below and demand a toll."
+    ],
+    "lair_shrine": [
+      "The candle keeper sells hours of other people's lives for #need#. A candle marked with #mark# burns at both ends.",
+      "#band.capitalize# are casting keys in the chapel wax. A fresh impression of a cell key lies beside #object#.",
+      "A wax effigy of #captive.a# begs visitors to snuff the candles. Each flame put out loosens a bolt on a door bearing #mark#.",
+      "A swarm of wax moths has trapped #captive.a# inside a hollow statue. The moths follow the scent of #scent#."
+    ],
+    "hazard": [
+      "#base# A line of #marker# traces a safe way around.",
+      "#base# #guide.a.capitalize# offers safe passage in exchange for #need#.",
+      "#base# A party of #travelers# has turned back. Their guide left a sketch of the danger under #object#.",
+      "#base# The bones of #animal.a# mark the last safe step. The long way around costs half a day.",
+      "#base# #travelers.capitalize# on the far side wave a strip of #cloth# to signal a detour.",
+      "#base# Someone scratched a warning on #object#. A second hand has crossed it out.",
+      "#base# #band.capitalize# wait beyond the danger to rob stragglers. Their own tracks skirt it to the #direction#.",
+      "#base# A #color# #line# runs around the dangerous ground. #scavenger.a.capitalize# is pulling it loose.",
+      "#base# #guide.a.capitalize# has learned the safe route but refuses to cross until #companion# returns.",
+      "#base# One of the #travelers# is stranded in the middle. The others have #tool# but no plan.",
+      "#base# A row of #color# stakes marks the limit. The last stake has been moved #number# paces inward.",
+      "#base# The safe route passes a camp of #band#. Their lookout sleeps #hour#."
+    ],
+    "hazard_ruins": [
+      "The fallen arch drops a stone for every lie told beneath it. #guide.a.capitalize# at the entrance insists on hearing a tall tale.",
+      "A keystone slips when anyone touches the #color# paint. Fresh grit outlines the fall zone.",
+      "The arch gives way under the weight of a loaded #animal#. A lever wedged under the lowest slab will hold it long enough for one crossing.",
+      "A cracked span hums at the sound of #sound#. A second note brings it down. Rags stuffed into the cracks stop the vibration."
+    ],
+    "trick": [
+      "#base# #witness.a.capitalize# keeps a tally of attempts on #object#.",
+      "#base# The effect stops for a day if someone scatters #substance# here.",
+      "#base# #witness.a.capitalize# wants to know whether it works on the dead.",
+      "#base# A knot in a #color# thread loosens each time. Only #number# knots remain.",
+      "#base# A procession of #travelers# claims the next turn. They will yield to anyone carrying #sign#.",
+      "#base# During #weather#, the effect also appears in the dreams of anyone sleeping nearby.",
+      "#base# Each use leaves a mark shaped like #mark# on the nearest wrist.",
+      "#base# Someone has left a ledger of names and dates. The final entry names #captive.a# due here #day#.",
+      "#base# After each use the air smells of #scent#. #beast.capitalize# come to investigate.",
+      "#base# The effect passes to #object# for one night if the object touches this spot.",
+      "#base# #guide.a.capitalize# warns that using it twice in one day costs a memory.",
+      "#base# A child has figured out how to repeat the effect by imitating #sound#."
+    ],
+    "trick_bridge": [
+      "Anyone crossing backward leaves a double behind. The double asks for #need# and knows an unguarded way across.",
+      "A toll keeper collects one spoken secret. A whisper under the span repeats the last payment, a confession by #captive.a#.",
+      "Anyone looking down sees the next crossing, even if it lies years ahead. #witness.a.capitalize# fears the figure in the #color# cloak.",
+      "Anyone crossing with #item# comes back to the same bank. A pile of such offerings grows at the foot of the bridge."
+    ],
+    "trick_shrine": [
+      "A bent coin buys a true answer about yesterday. A straight one buys a convincing lie. #witness.a.capitalize# is trying to catch the idol out.",
+      "The copper idol speaks with the voice of the last person who touched it. It is begging for #need#.",
+      "The idol points to the person nearest death. Wrapping its hand in #cloth# makes it point to the cause.",
+      "The copper idol trades a name for a name. Each morning it recites its collection, starting with the names of #band#."
+    ],
+    "settlement": [
+      "At #site#, #rivals# dispute the right to collect tolls. The charter lies buried beneath #object#.",
+      "At #site#, the watch has arrested #captive.a# for passing forged orders. The seal bears #mark#.",
+      "At #site#, #travelers# have taken the last beds. Their guide offers a place by the fire for news of #band#.",
+      "At #site#, the well turns #color# #hour#. A child climbs out with a different name each time.",
+      "At #site#, #rivals# each claim a missing child. The child has run away to join #travelers#.",
+      "At #site#, the head cook is buying #need#. A second supper goes through a locked door each night.",
+      "At #site#, the dead return for muster #day#. #witness.a.capitalize# wants a name struck from the roll.",
+      "At #site#, #band# have asked for sanctuary. Their pursuers wear #sign#.",
+      "At #site#, every door bears #mark# except the one where #captive.a# is staying. The mark appeared #time#.",
+      "At #site#, #rivals# must settle a debt before sunrise. Each side seeks an impartial witness.",
+      "At #site#, a mule laden with #cargo# returns alone #hour#. Its tracks end at the gate.",
+      "At #site#, #travelers# have been accused of stealing a bell. It still rings from underground #hour#."
+    ],
+    "settlement_stronghold": [
+      "The garrison at #site# has two commanders and two sets of orders. Only one bears the seal of #mark#.",
+      "A watchman at #site# signals #band# with #signal#. The watch changes #hour#.",
+      "The gate of #site# is barred from the outside. A voice above it offers safe conduct in exchange for #need#.",
+      "#settlement#"
+    ],
+    "settlement_outpost": [
+      "The sentries at #site# expect a relief column #day#. A scout has found its banner in the hands of #band#.",
+      "At #site#, the officer in charge is rationing #need#. Only bearers of #sign# receive a share.",
+      "The watch at #site# admits anyone who knows yesterday's countersign. A talkative sentry mutters about #password#.",
+      "#settlement#"
+    ],
+    "cache": [
+      "A hollow marker post holds a bundle wrapped in #cloth#. #trace.capitalize# betrays the join.",
+      "A jar lies buried #count# the length of a staff from a stake bearing #mark#.",
+      "A thin layer of #substance# covers the lid of a sunken box. A loop of #cord# lifts it.",
+      "The underside of a flat stone bears #mark#. A pouch hangs beneath it on #cord#.",
+      "A hollow pack saddle holds a parcel in its lining. #trace.capitalize# gives it away.",
+      "A clay urn lies under a cairn of #color# stones. The top stone bears #mark#.",
+      "A false bottom in a discarded barrel conceals a bundle. The smell of #scent# lingers inside.",
+      "A leather case hangs inside an abandoned tent roll. A fold of #cloth# is caught in the buckle."
+    ],
+    "cache_cache_plains": ["#trail.capitalize# ends at a patch of bent grass. #cache#"],
+    "cache_cache_hills": ["#trail.capitalize# winds along the brow of a hill. #cache#"],
+    "cache_cache_mountains": ["#trail.capitalize# disappears behind a spur of rock. #cache#"],
+    "cache_cache_forest": ["#trail.capitalize# runs under the lowest branches. #cache#"],
+    "cache_cache_marsh": ["#trail.capitalize# leads to a dry hummock. #cache#"],
+    "cache_cache_desert": ["#trail.capitalize# ends in the lee of a dune. #cache#"],
+    "cache_cache_tundra": ["#trail.capitalize# circles a patch of bare gravel. #cache#"],
+    "cache_cache_jungle": ["#trail.capitalize# vanishes behind a curtain of vines. #cache#"],
+    "cache_cache_badlands": ["#trail.capitalize# leads into a narrow gully. #cache#"],
+    "cache_cache_volcano": ["#trail.capitalize# crosses a bed of cold ash. #cache#"],
+    "reward": [
+      "Treasure: #number# #metal# rings threaded on #cord#.",
+      "Treasure: a #metal# seal bearing #mark# and a half-written pardon.",
+      "Treasure: a purse of clipped coins and a sketch of #object#.",
+      "Treasure: #gem.a# pendant with a compartment for #substance#.",
+      "Treasure: a #metal# whistle that imitates #sound#.",
+      "Treasure: a spool of #metal# wire wound around a carved #animal#.",
+      "Treasure: #gem.a# gaming piece and a note promising double for the set.",
+      "Treasure: a string of #gem# beads wrapped in #cloth#.",
+      "Treasure: a #metal# cup with #number# names scratched off the rim.",
+      "Treasure: a tiny #metal# key with #number# teeth, tied to a lock of hair.",
+      "Treasure: a miniature of #captive.a# under a thin sheet of crystal.",
+      "Treasure: #gem.a# brooch in the shape of #mark#."
+    ],
+    "band": [
+      {"text":"salt thieves","weight":3}, "escaped convicts", "deserters", "debt collectors",
+      "masked drovers", "ivory smugglers", "brigands", "runaway apprentices"
+    ],
+    "keeper": ["outlaw", "smuggler", "exiled captain", "hermit", "bell founder"],
+    "witness": ["hermit", "old soldier", "miller", "pilgrim", "exile", "tinker"],
+    "captive": ["tax collector", "apprentice", "itinerant judge", "rope maker", "spy", "embroiderer"],
+    "guide": ["tracker", "guide", "shepherd", "old hunter", "messenger", "escapee"],
+    "companion": ["a missing brother", "a wayward pack animal", "an injured scout", "a trained raven"],
+    "scavenger": ["fox", "jackal", "old crow", "magpie", "vulture"],
+    "travelers": ["pilgrims", "refugees", "salt merchants", "actors", "prospectors", "drummers"],
+    "rivals": ["two brothers", "two rival guilds", "the reeve and the priest", "the old families"],
+    "beast": ["blind wolves", "stone cats", "glass-backed lizards", "red-eyed apes", "pale hounds"],
+    "animal": ["horse", "ox", "mule", "donkey"],
+    "cloth": ["red silk", "rough linen", "black felt", "sailcloth", "yellow wool"],
+    "metal": ["silver", "gold", "gilt bronze", "rose gold"],
+    "gem": ["opal", "jade", "amber", "onyx", "garnet"],
+    "cargo": ["lamp oil", "saffron", "broken tools", "salt", "unfired pots"],
+    "need": ["fresh water", "bandages", "iron nails", "lamp oil", "dry tinder", "medicine"],
+    "line": ["cord", "ribbon", "rope"],
+    "entry": ["a narrow passage", "a crawlspace", "a screened opening"],
+    "substance": ["salt", "red ochre", "bone dust", "white ash", "crushed chalk"],
+    "tool": ["a long rope", "an iron hook", "a stout pole", "a coil of wire"],
+    "marker": ["black pebbles", "bleached bones", "cut reeds", "wooden pegs"],
+    "trace": ["fresh pitch", "a streak of wax", "a smear of grease", "a frayed edge"],
+    "scent": ["cloves", "wet wool", "rosemary", "woodsmoke", "burnt honey"],
+    "trail": ["a line of dropped nails", "a faint trail of flour", "a row of tiny cairns", "a trail of widely spaced bootprints"],
+    "cord": ["waxed thread", "braided hair", "dyed leather", "a strip of rawhide"],
+    "object": ["a cracked shield", "an old milestone", "a broken wheel", "a wooden mask", "a split drum"],
+    "mark": ["an eye", "a crowned fish", "a broken arrow", "a hand with six fingers", "a crescent moon"],
+    "sign": ["a yellow sash", "an antler badge", "a strip of blue silk", "a red glove"],
+    "item": ["a knife", "a mirror", "a written name", "a lit candle"],
+    "sound": ["a crying child", "a hunting horn", "a distant bell", "a barking dog"],
+    "count": ["twice", "three times", "four times"],
+    "signal": ["a single whistle", "a low moan", "three short taps", "a flash of blue light"],
+    "password": ["bitter figs", "the last snow", "a crooked mile", "an empty bowl"],
+    "number": ["two", "three", "four", "seven"],
+    "color": ["red", "black", "white", "green", "blue"],
+    "hour": ["before dawn", "at midday", "at sunset", "at the change of watch"],
+    "time": ["last night", "at dawn", "three nights ago", "during the last storm"],
+    "day": ["tomorrow", "at the next full moon", "three days from now"],
+    "weather": ["a thunderstorm", "a hard frost", "a downpour", "a high wind"],
+    "direction": ["north", "east", "south", "west"]
+  }
+}

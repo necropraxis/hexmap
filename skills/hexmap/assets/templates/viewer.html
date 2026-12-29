@@ -126,7 +126,7 @@ function load() {
   sheet.innerHTML = data.views[view].svg;
   map = sheet.querySelector("svg");
   get("#layers").replaceChildren();
-  for (const key of ["grid","water","coasts","rivers","roads","trails","symbols","addresses"]) {
+  for (const key of ["terrain","grid","water","coasts","rivers","roads","trails","symbols","addresses","frame"]) {
     const layer = map.querySelector(".hex-"+key);
     if (!layer || !layer.childElementCount) continue;
     const label = document.createElement("label"), box = document.createElement("input");

@@ -2,7 +2,7 @@
 
 ## Source of truth
 
-- map.json is the generation snapshot. Schema 1 records the project name,
+- map.json is the generation snapshot. Schemas 1 and 2 record the project name,
   created_with and generated_with versions, settings, optional reference
   field and base (hexes, sites, lines, stock).
 - edits.json is the human layer. All four dictionaries are present even if
@@ -17,6 +17,54 @@
   geography. Save the whole directory when moving a project. If restoring
   from source, regenerate exports with edit source=. output=repo.
 
+## Upgrading a campaign
+
+New projects use schema 2. It records canonical symbols, palette policy
+and stocking_grammar in settings. Compositional projects also store a
+top-level grammar object with the complete validated schema 1 text
+grammar. This snapshot takes precedence over changes to external files
+or the bundled grammar until a replacement is explicitly requested.
+Generated stock descriptions remain ordinary strings in base.stock.
+Custom files are saved under symbols/ and identified as custom. There are
+no external input paths in the saved settings.
+
+Schema 1 remains readable and writable by the new CLI. Keep the original
+bundled skill for replay. Loose renders can change styles. To upgrade or
+persist a pack change, point H to the 0.2.0 script, keep your original,
+and run these from the directory containing old-marches.
+
+~~~sh
+python3 "$H" edit source=old-marches copy_as=ink-marches \
+    symbols=liguo1072 dry_run=true
+~~~
+
+~~~sh
+python3 "$H" edit source=old-marches copy_as=ink-marches \
+    symbols=liguo1072
+~~~
+
+The copy retains base records, reference samples, generation provenance,
+edits, key and log. Standard project guidance files travel with it. The
+portable skill and exports are rebuilt. Referenced custom art is packed
+when its pack remains active. Extra source files do not travel. Check
+the warnings and retain the source. Older copies of custom PNGs already
+saved in grey require the original color files to restore their colors.
+The old reader rejects schema 2. To roll back, reopen the original with
+its own bundled skill. Later edits to the copy do not propagate back.
+
+To enable compositional prose on the copy, first inspect the dry run.
+A reroll protects existing campaign records as described below.
+
+~~~sh
+python3 "$H" edit source=ink-marches regenerate=stocking \
+    stocking=bx stocking_grammar=wilderness output=repo dry_run=true
+~~~
+
+~~~sh
+python3 "$H" edit source=ink-marches regenerate=stocking \
+    stocking=bx stocking_grammar=wilderness output=repo
+~~~
+
 ## Addresses
 
 CCRR is a string with two digits per component, starting at 0101 in
@@ -28,7 +76,7 @@ On a flat map, 0302 has neighbors 0301, 0401, 0402, 0303, 0202 and
 0201 from north clockwise. On a pointy map the list from northeast
 is 0401, 0402, 0403, 0303, 0202 and 0301. Keep in-bounds neighbors
 only. Grid distance counts steps across shared sides. It has no fixed
-physical scale. Changing dimensions, orientation or pack in place is
+physical scale. Changing dimensions, orientation or the saved pack in place is
 unsupported. For a new topology, start a separate project and migrate
 authored entries deliberately. Never silently crop or renumber records.
 

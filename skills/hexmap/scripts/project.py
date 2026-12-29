@@ -245,10 +245,18 @@ def as_bytes(data):
 def bundle(target):
     """Copy only release resources. Never include a project, checkout or input."""
     required = ["SKILL.md","LICENSE","NOTICE","requirements.txt","agents/openai.yaml"]
-    for pattern in ("assets/icon.svg","scripts/*.py","tests/test_*.py","references/*.md",
-                    "assets/bx1981/*.svg","assets/bx1981/pack.json","assets/templates/*.md",
-                    "assets/templates/viewer.html"):
-        required.extend(f.relative_to(ROOT) for f in ROOT.glob(pattern))
+    required.extend(["ARCHITECTURE.md","assets/icon.svg","assets/stocking/wilderness.json",
+                     "assets/templates/viewer.html"])
+    for folder,names in (
+        ("scripts","hexmap.py grid.py geography.py grammar.py project.py render.py stocking.py"),
+        ("tests","test_hexmap.py test_geography.py test_game.py test_symbols.py test_migration.py test_grammar.py"),
+        ("references","contract.md geography.md grammar.md map-format.md stocking.md symbols.md wilderness-play.md"),
+        ("assets/templates","AGENTS.md CODE_DISCIPLINE.md README.md")):
+        required.extend(Path(folder)/name for name in names.split())
+    for name in render.PACKS:
+        required.append(Path("assets")/name/"pack.json")
+        pack=render.resolve_pack(name)
+        required.extend(path.relative_to(ROOT) for path in pack["files"].values() if path is not None)
     for relative in required:
         source = ROOT/relative
         if source.is_symlink() or not source.resolve().is_relative_to(ROOT):
@@ -258,38 +266,25 @@ def bundle(target):
         shutil.copyfile(source,dest)
 
 
-def copy_pack(pack,target):
-    # Re-encode PNGs without metadata. Only referenced art and logical names travel.
-    from PIL import Image
-    target.mkdir()
-    symbols = {}
-    for key,path in render.pack_files(pack).items():
-        if path.parent == render.BUNDLED:
-            continue
-        render._symbol(path,"verify")
-        filename = key+path.suffix
-        if path.suffix == ".png":
-            with Image.open(path) as original:
-                art = original.convert("LA")
-                art.info.clear()
-                art.save(target/filename)
-        else:
-            shutil.copyfile(path,target/filename)
-        symbols[key] = filename
-    (target/"pack.json").write_bytes(as_bytes({"symbols":symbols}))
-
-
-def new_project(path,doc,edits,pack):
+def new_project(path,doc,edits,pack,source=None):
     path.mkdir()
     (path/"map.json").write_bytes(as_bytes(doc))
-    (path/"edits.json").write_bytes(as_bytes(edits))
-    (path/"key.md").write_text("# Wilderness key\n",encoding="utf-8")
-    (path/"play.md").write_text("# Play log\n",encoding="utf-8")
+    if source:
+        for filename in ("key.md","play.md","edits.json"):
+            shutil.copyfile(source/filename,path/filename)
+    else:
+        (path/"edits.json").write_bytes(as_bytes(edits))
+        (path/"key.md").write_text("# Wilderness key\n",encoding="utf-8")
+        (path/"play.md").write_text("# Play log\n",encoding="utf-8")
     for file in ("README.md","CODE_DISCIPLINE.md","AGENTS.md"):
-        shutil.copyfile(TEMPLATES/file,path/file)
+        template=TEMPLATES/file
+        if source and (source/file).is_file() and not (source/file).is_symlink():
+            template=source/file
+        shutil.copyfile(template,path/file)
     bundle(path/"skills"/"hexmap")
-    if pack != render.BUNDLED:
-        copy_pack(pack,path/"symbols")
+    if pack["name"]=="custom":
+        render.copy_pack(pack,path/"symbols")
+    check_source(path)
 
 
 def save_edit(src,stage,doc,edits,files,regen,changes):
@@ -324,17 +319,24 @@ def save_edit(src,stage,doc,edits,files,regen,changes):
 
 def export(doc,edits,world,cfg,r,src,version):
     name = doc["name"]
-    out = Path(r.get("destination","."))
+    copying = "copy_as" in r
+    out = Path(r.get("destination",src.resolve().parent if copying else "."))
     view = cfg["view"]
     formats = r.get("output",["png"] if view=="player" else ["png","repo"])
     update = bool(src and (r.get("changes") or r.get("regenerate")))
     private = "repo" in formats or update
     if private and hashlib.sha256((TEMPLATES/"CODE_DISCIPLINE.md").read_bytes()).hexdigest()!=DISCIPLINE:
         raise ValueError("CODE_DISCIPLINE.md failed verification")
-    if src:
-        pack = src/"symbols" if cfg["symbols"]=="custom" else render.BUNDLED
-    else:
-        pack = render.BUNDLED if cfg["symbols"]=="bx1981" else Path(cfg["symbols"]).resolve()
+    selection=cfg["symbols"]
+    if src and selection=="custom" and "symbols" not in r:
+        selection=src/"symbols"
+    pack=render.resolve_pack(selection)
+    palette=pack["native"] if cfg["palette"]=="auto" else cfg["palette"]
+    if copying:
+        if (out/name).resolve().is_relative_to(src.resolve()):
+            raise ValueError("Copy destination must be outside the source project")
+        if (out/name).exists() or (out/name).is_symlink():
+            raise ValueError("Copy destination exists")
     if private and not src and "name" not in r:
         i = 1
         while (out/name).exists() or (out/name).is_symlink():
@@ -343,35 +345,54 @@ def export(doc,edits,world,cfg,r,src,version):
         doc["name"] = name
     if private and not src and ((out/name).exists() or (out/name).is_symlink()):
         raise ValueError("Project name exists. Choose another name or edit the existing project.")
-    if src and r.get("destination") and "repo" in formats and out.resolve()!=src.parent.resolve():
+    if src and not copying and r.get("destination") and "repo" in formats and out.resolve()!=src.parent.resolve():
         raise ValueError("Edit refreshes the existing project. Set destination only for loose files.")
     width,height = dimensions(cfg)
     if (private or set(formats)&{"png","jpg"}) and width*height>85_000_000:
         raise ValueError("Raster exceeds 85 megapixels. Lower hex_px or export SVG/HTML.")
-    render.pack_files(pack)
     result = {"action":"edit" if src else "generate","version":version,
               "hexes":len(world["hexes"]),"pixels":[width,height],"artifacts":[],"warnings":[]}
+    if r.get("legacy_alias"):
+        result["warnings"].append("bx1981 is deprecated. Use bw1981.")
     if view=="referee" or private:
-        result["seed"] = cfg["seed"]
+        result.update(seed=cfg["seed"],schema=doc["schema"],symbols=pack["name"],palette=palette,
+                      stocking=cfg["stocking"],stocking_grammar=cfg["stocking_grammar"])
+    if copying:
+        known={"map.json","edits.json","key.md","play.md","exports","skills","symbols",
+               "README.md","AGENTS.md","CODE_DISCIPLINE.md"}
+        skipped=sorted(p.name for p in src.iterdir() if p.name not in known)
+        if skipped:
+            result["warnings"].append("Omitted from copy: "+", ".join(skipped))
+        if (src/"symbols").exists() and "symbols" in r:
+            result["warnings"].append("The copy uses replacement artwork. Original symbols remain in the source.")
     if private:
         result["warnings"].append("Private project contains referee information. Share only separate player exports.")
     if (private or view=="referee") and any(
             world["hexes"][s["at"]]["terrain"] in ("sea","lake") for s in world["sites"].values()):
         result["warnings"].append("Some sites now lie on water. Review islands and crossings.")
-    if r.get("dry_run"):
-        return result | {"dry_run":True,"output":formats,"view":view}
     if (out.resolve().is_relative_to(ROOT) and set(formats)-{"repo"}) or (
-            private and not src and (out/name).resolve().is_relative_to(ROOT)):
+            private and (not src or copying) and (out/name).resolve().is_relative_to(ROOT)):
         raise ValueError("Choose an output directory outside the installed skill")
     if src and private and src.resolve().is_relative_to(ROOT):
         raise ValueError("A project cannot be edited inside the installed skill")
+    parent = out
+    while not parent.exists() and not parent.is_symlink() and parent != parent.parent:
+        parent = parent.parent
+    if not parent.is_dir():
+        raise ValueError("Destination must be a directory")
     need_html = private or "html" in formats
     need_ref = private or view=="referee"
+    keys = {}
+    if src and need_html and need_ref:
+        keys = key_entries((src/"key.md").read_text(encoding="utf-8"))
+        if keys.keys()-world["hexes"].keys():
+            raise ValueError("Key refers to a missing hex")
+    if r.get("dry_run"):
+        return result | {"dry_run":True,"output":formats,"view":view}
     views = {}
     if need_ref:
         ref = render.svg(cfg | {"view":"referee"}, world,pack)
         if need_html:
-            keys = key_entries((src/"key.md").read_text(encoding="utf-8")) if src else {}
             views["referee"] = {"svg":ref,"info":inspection(world,keys)}
     if view=="player" or need_html:
         public = public_world(world)
@@ -381,11 +402,11 @@ def export(doc,edits,world,cfg,r,src,version):
     chosen = ref if view=="referee" else player
     files = {}
     if private:
-        files = {"exports/referee.svg":ref.encode(),"exports/referee.png":render.raster(ref,"png"),
+        files = {"exports/referee.svg":ref.encode(),"exports/referee.png":render.raster(ref,"png",palette),
                  "exports/referee.html":viewer(cfg,views,name),
                  "exports/player.svg":player.encode(),
                  "exports/player.html":viewer(cfg,{"player":views["player"]}),
-                 "exports/build.json":as_bytes({"rendered_with":version, "pixels":[width,height],
+                 "exports/build.json":as_bytes({"rendered_with":version,"symbols":pack["name"],"palette":palette,"pixels":[width,height],
                                                "hex_px":cfg["hex_px"]})}
     standalone = {}
     for fmt in formats:
@@ -400,7 +421,7 @@ def export(doc,edits,world,cfg,r,src,version):
         elif fmt=="svg":
             content = chosen.encode()
         else:
-            content = render.raster(chosen,fmt)
+            content = render.raster(chosen,fmt,palette)
         if (out/filename).exists() or (out/filename).is_symlink():
             stem = Path(filename).stem
             i = 2
@@ -408,20 +429,23 @@ def export(doc,edits,world,cfg,r,src,version):
                 i += 1
             filename = f"{stem}-{i}.{fmt}"
         standalone[filename] = content
-    if standalone or not src:
+    if standalone or not src or copying:
         out.mkdir(exist_ok=True,parents=True)
     if private:
-        folder = src or out/name
-        with tempfile.TemporaryDirectory(dir=src or out) as tmp:
+        update_source=bool(src and not copying)
+        folder = src if update_source else out/name
+        with tempfile.TemporaryDirectory(dir=src if update_source else out) as tmp:
             stage = Path(tmp)
-            if src:
+            if update_source:
                 save_edit(src,stage,doc,edits,files,r.get("regenerate"),r.get("changes"))
             else:
                 temp = stage/"project"
-                new_project(temp,doc,edits,pack)
+                new_project(temp,doc,edits,pack,src)
                 (temp/"exports").mkdir()
                 for filename,content in files.items():
                     (temp/filename).write_bytes(content)
+                if folder.exists() or folder.is_symlink():
+                    raise ValueError("Destination already exists")
                 temp.rename(folder)
         result["artifacts"].append({"path":folder.name or ".","format":"repo","audience":"private"})
     for filename,content in standalone.items():
