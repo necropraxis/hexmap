@@ -34,3 +34,7 @@ python3 skills/hexmap/scripts/hexmap.py edit source=. \
 
 For stocking options see skills/hexmap/references/grammar.md. Back up
 before an explicit reroll. Stored descriptions are private.
+
+With the included renderer, glyph_variants=ordinary skips rare marks
+and glyph_variants=off shows only primaries. To save a different mode
+use edit with copy_as and a new name. The original project keeps its mode.

@@ -35,6 +35,7 @@ Only keywords are case insensitive.
 | width, height | integers 1 to 99 each | 53, 34 |
 | orientation | flat-top (flat), pointy-top (pointy) | flat-top |
 | addressing | CCRR | CCRR |
+| glyph_variants | auto, ordinary or off | auto |
 | palette | auto or greyscale (grayscale) | auto |
 | view (kind) | referee (dm, gm, ref), player (pc) | referee |
 | symbols | bw1981 (bx1981 alias), color1991, liguo1072, another bundled ID, local directory or single-pack ZIP | bw1981 |
@@ -70,8 +71,12 @@ unsupported_view. It does not reveal or track terrain incrementally.
 
 Run --list-symbols by itself to list the bundled IDs in a JSON receipt.
 Each record contains name, palette, drawings (effective drawing count,
-excluding fill-only terrain) and sites (supported site IDs). This command
-validates all bundled packs. It does not generate a map or write files.
+excluding fill-only terrain, counted once per ID) and sites (supported site IDs). This command
+validates all bundled packs. Inventory entries, private receipts and
+exports/build.json also report pack_schema, drawings, drawing_files
+(distinct filename and data pairs), variant_features, ordinary_variants
+(excluding primaries) and rare_variants. Private builds and referee
+receipts record glyph_variants. Listing packs generates no maps or files.
 
 Use symbols=./atlas.zip for a local single-pack ZIP. The archive name can
 differ from the pack ID inside it. The returned and saved identifier is
@@ -84,6 +89,12 @@ directory name matches a bundled identifier. Paths are relative to the
 working directory. bx1981 is a deprecated input alias for bw1981. It is
 not a directory alias. B/X rolls still use stocking=bx or stocking=b52.
 
+For glyph_variants use auto for ordinary and rare marks, ordinary for
+ordinary drawings only or off for primaries. See symbols.md. An explicit
+mode wins. A pack switch defaults to auto. Otherwise use the saved mode
+or auto when absent. Only generation and copy_as save a new policy.
+A presentation override on an edit applies to that render only.
+
 A current request's explicit palette wins. Otherwise switching packs
 selects auto, even on a greyscale legacy project. With no pack switch the
 saved policy applies, defaulting to auto. A temporary output override
@@ -94,7 +105,7 @@ similar tones.
 
 A loose export (no repo, changes or regenerate) can use any pack. A
 persistent pack switch requires copy_as. Run copy_as with the NEW skill.
-It accepts source, destination, copy_as, symbols, palette, hex_px,
+It accepts source, destination, copy_as, symbols, palette, glyph_variants, hex_px,
 dry_run and output=repo. The default destination is the source's parent.
 Use a new slug, outside the source. Apply other edits and regeneration
 separately. See map-format.md for the source data copied.

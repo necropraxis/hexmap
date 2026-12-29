@@ -41,6 +41,7 @@ class Campaigns(unittest.TestCase):
         cfg = hexmap.DEFAULTS | dict(width=12, height=10, water=.2, seed="alder-7",
                                      hex_px=64, stocking="bx", palette="greyscale", symbols="bx1981")
         cfg.pop("view")
+        cfg.pop("glyph_variants")
         cfg.pop("stocking_grammar",None)
         cells, lines = geography.generate(cfg)
         stock, sites = stocking.generate(cfg, cells)
@@ -112,6 +113,7 @@ class Campaigns(unittest.TestCase):
         self.assertEqual(doc["schema"],1)
         self.assertEqual(doc["settings"]["symbols"],"bx1981")
         self.assertNotIn("stocking_grammar",doc["settings"])
+        self.assertNotIn("glyph_variants", doc["settings"])
         self.assertEqual(doc["settings"]["palette"],"greyscale")
 
     def test_snapshot_and_public(self):

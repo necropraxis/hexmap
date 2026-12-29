@@ -1,0 +1,810 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Hexmap symbol pack",
+  "description": "Renderer manifest structure. Runtime also checks strict JSON integers, names, duplicate references, artwork, archives and limits. Hexglyph writes named SVG packs in schema 2 or 3.",
+  "$defs": {
+    "paint": {
+      "type": "string",
+      "pattern": "^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$"
+    },
+    "drawing": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9_-]+\\.(svg|png)$",
+      "maxLength": 255
+    },
+    "family": {
+      "type": "object",
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/drawing"
+        },
+        "variants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/drawing"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rare": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/drawing"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rare_one_in": {
+          "type": "integer",
+          "minimum": 64,
+          "default": 256
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "primary"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "variants"
+          ]
+        },
+        {
+          "required": [
+            "rare"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "rare_one_in": [
+          "rare"
+        ]
+      }
+    },
+    "style": {
+      "type": "object",
+      "properties": {
+        "paper": {
+          "$ref": "#/$defs/paint"
+        },
+        "ink": {
+          "$ref": "#/$defs/paint"
+        },
+        "grid": {
+          "$ref": "#/$defs/paint"
+        },
+        "river": {
+          "$ref": "#/$defs/paint"
+        },
+        "road": {
+          "$ref": "#/$defs/paint"
+        },
+        "trail": {
+          "$ref": "#/$defs/paint"
+        },
+        "coast": {
+          "$ref": "#/$defs/paint"
+        },
+        "offshore": {
+          "$ref": "#/$defs/paint"
+        },
+        "deep": {
+          "$ref": "#/$defs/paint"
+        },
+        "grid_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.3
+        },
+        "river_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.3
+        },
+        "road_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.3
+        },
+        "trail_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.3
+        },
+        "coast_width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 0.3
+        },
+        "grid_opacity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "frame": {
+          "type": "boolean"
+        },
+        "fills": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "sea",
+              "lake",
+              "plains",
+              "hills",
+              "mountains",
+              "forest",
+              "marsh",
+              "desert",
+              "tundra",
+              "jungle",
+              "badlands",
+              "volcano"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/paint"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "symbols"
+      ],
+      "properties": {
+        "schema": {
+          "const": 1
+        },
+        "base": false,
+        "style": false,
+        "symbols": {
+          "type": "object",
+          "propertyNames": {
+            "enum": [
+              "sea",
+              "lake",
+              "plains",
+              "hills",
+              "mountains",
+              "forest",
+              "marsh",
+              "desert",
+              "tundra",
+              "jungle",
+              "badlands",
+              "volcano",
+              "city",
+              "town",
+              "village",
+              "outpost",
+              "stronghold",
+              "tower",
+              "ruins",
+              "inn",
+              "bridge",
+              "shrine"
+            ]
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/drawing"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": 2
+        },
+        "name": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "base": {
+          "enum": [
+            "bw1981",
+            "bx1981",
+            "color1991",
+            "liguo1072"
+          ]
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "symbols": {
+          "type": "object",
+          "properties": {
+            "sea": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lake": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plains": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hills": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mountains": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "forest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "marsh": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "desert": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tundra": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "jungle": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "badlands": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "volcano": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "city": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "town": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "village": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "outpost": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "stronghold": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "tower": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "ruins": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "inn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "bridge": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "shrine": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "capital": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "lighthouse": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "sacred-tree": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "red-tower": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            },
+            "waterfall": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "symbols"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "schema": {
+          "const": 3
+        },
+        "name": {
+          "type": "string"
+        },
+        "author": {
+          "type": "string"
+        },
+        "license": {
+          "type": "string"
+        },
+        "base": {
+          "enum": [
+            "bw1981",
+            "bx1981",
+            "color1991",
+            "liguo1072"
+          ]
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "symbols": {
+          "type": "object",
+          "properties": {
+            "sea": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lake": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "plains": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "hills": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "mountains": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "forest": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "marsh": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "desert": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "tundra": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "jungle": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "badlands": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "volcano": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "city": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "town": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "village": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "outpost": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "stronghold": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "tower": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "ruins": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "inn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "bridge": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "shrine": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "capital": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "lighthouse": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "sacred-tree": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "red-tower": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            },
+            "waterfall": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/drawing"
+                },
+                {
+                  "$ref": "#/$defs/family"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "symbols"
+      ]
+    }
+  ]
+}

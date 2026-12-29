@@ -250,7 +250,7 @@ def bundle(target):
     for folder,names in (
         ("scripts","hexmap.py grid.py geography.py grammar.py project.py render.py stocking.py"),
         ("tests","test_hexmap.py test_geography.py test_game.py test_symbols.py test_migration.py test_grammar.py"),
-        ("references","contract.md geography.md grammar.md map-format.md stocking.md symbols.md wilderness-play.md"),
+        ("references","contract.md geography.md grammar.md map-format.md pack.schema.json glyph-vectors.json stocking.md symbols.md wilderness-play.md"),
         ("assets/templates","AGENTS.md CODE_DISCIPLINE.md README.md")):
         required.extend(Path(folder)/name for name in names.split())
     for name in render.bundled_names():
@@ -354,7 +354,8 @@ def export(doc,edits,world,cfg,r,src,version):
     if r.get("legacy_alias"):
         result["warnings"].append("bx1981 is deprecated. Use bw1981.")
     if view=="referee" or private:
-        result.update(seed=cfg["seed"],schema=doc["schema"],symbols=pack["name"],palette=palette,
+        result.update(**pack["counts"],glyph_variants=cfg["glyph_variants"],
+                      seed=cfg["seed"],schema=doc["schema"],symbols=pack["name"],palette=palette,
                       stocking=cfg["stocking"],stocking_grammar=cfg["stocking_grammar"])
     if copying:
         known={"map.json","edits.json","key.md","play.md","exports","skills","symbols",
@@ -405,7 +406,8 @@ def export(doc,edits,world,cfg,r,src,version):
                  "exports/referee.html":viewer(cfg,views,name),
                  "exports/player.svg":player.encode(),
                  "exports/player.html":viewer(cfg,{"player":views["player"]}),
-                 "exports/build.json":as_bytes({"rendered_with":version,"symbols":pack["name"],"palette":palette,"pixels":[width,height],
+                 "exports/build.json":as_bytes({**pack["counts"],"glyph_variants":cfg["glyph_variants"],
+                                               "rendered_with":version,"symbols":pack["name"],"palette":palette,"pixels":[width,height],
                                                "hex_px":cfg["hex_px"]})}
     standalone = {}
     for fmt in formats:

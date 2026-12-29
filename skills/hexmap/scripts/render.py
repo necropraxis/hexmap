@@ -1,6 +1,7 @@
 """Render an audience-filtered world as standalone SVG or a bitmap."""
 
 import base64
+import hashlib
 from collections import deque
 import stat
 import zipfile
@@ -93,16 +94,16 @@ def _manifest(data):
     if not isinstance(doc,dict) or not isinstance(doc.get("symbols"),dict):
         raise ValueError("Expected a symbols object in pack.json")
     schema = doc.get("schema",1)
-    if type(schema) is not int or schema not in (1,2):
+    if type(schema) is not int or schema not in (1,2,3):
         raise ValueError("Unsupported symbol manifest schema")
-    if schema == 2:
+    if schema >= 2:
         if doc.keys() - {"name","author","license","schema","style","base","symbols"}:
             raise ValueError("Unknown symbol manifest property")
         for key in ("name","author","license"):
             if key in doc and not isinstance(doc[key],str):
                 raise ValueError(f"Invalid {key} in symbol manifest")
     elif "style" in doc or "base" in doc:
-        raise ValueError("Style and base require manifest schema 2")
+        raise ValueError("Style and base require manifest schema 2 or 3")
     return doc
 
 
@@ -121,8 +122,8 @@ def _archive(path):
     data = _read_file(path, ARCHIVE_LIMIT)
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         entries = archive.infolist()
-        if not 1 <= len(entries) <= 32:
-            raise ValueError("Expected 1 to 32 ZIP members")
+        if not 1 <= len(entries) <= 256:
+            raise ValueError("Expected 1 to 256 ZIP members")
         folder = None
         files = {}
         seen = set()
@@ -166,12 +167,45 @@ def _archive(path):
     return doc, files
 
 
+def _family_files(key, value, schema):
+    """Return ordinary and rare filenames in manifest order, plus the rare denominator."""
+    if value is None and key in TERRAINS and schema >= 2:
+        return [], [], 256
+    if isinstance(value, str):
+        ordinary, rare, denominator = [value], [], 256
+    else:
+        if schema != 3 or not isinstance(value, dict) or "primary" not in value:
+            raise ValueError(f"Expected a filename or schema 3 family for {key}")
+        if value.keys() - {"primary", "variants", "rare", "rare_one_in"}:
+            raise ValueError(f"Unknown family property for {key}")
+        if not ({"variants", "rare"} & value.keys()):
+            raise ValueError(f"Use a single filename for {key}")
+        for field in ("variants", "rare"):
+            if field in value and (not isinstance(value[field], list) or not value[field]):
+                raise ValueError(f"Expected nonempty {field} array for {key}")
+        ordinary = [value["primary"], *value.get("variants", [])]
+        rare = value.get("rare", [])
+        denominator = value.get("rare_one_in", 256)
+        if (type(denominator) is not int or denominator < 64
+                or ("rare_one_in" in value and not rare)):
+            raise ValueError(f"rare_one_in requires rare drawings and an integer >= 64 for {key}")
+    seen = set()
+    for name in ordinary + rare:
+        if not isinstance(name, str) or len(name) > 255 or not DRAWING.fullmatch(name):
+            raise ValueError(f"Invalid local drawing filename for {key}")
+        if name.casefold() in seen:
+            raise ValueError(f"Duplicate drawing in {key}: {name}")
+        seen.add(name.casefold())
+    return ordinary, rare, denominator
+
+
 def _source(path):
     """Normalize unpacked and archived sources to the same validated records."""
     if path.is_symlink():
         raise ValueError("Linked symbol packs are unsupported")
     if path.is_dir():
-        doc = _manifest(_read_file(path / "pack.json", TEXT_LIMIT))
+        raw = _read_file(path / "pack.json", TEXT_LIMIT)
+        doc = _manifest(raw)
         files = {}
         for name in NOTICES:
             item = path / name
@@ -188,24 +222,32 @@ def _source(path):
             if "\x00" in text.decode("utf-8"):
                 raise ValueError(f"Invalid text in {name}")
             notices[name] = text
-    drawings = {}
-    for key, name in doc["symbols"].items():
-        if key not in TERRAINS and key not in BUILT and (key not in EXTRA or doc.get("schema") != 2):
+    schema = doc.get("schema", 1)
+    families = {}
+    referenced = {}
+    directory = path.is_dir()
+    if directory:
+        remaining = EXPANDED_LIMIT - len(raw) - sum(map(len, notices.values()))
+    for key, value in doc["symbols"].items():
+        if key not in TERRAINS and key not in BUILT and (key not in EXTRA or schema < 2):
             raise ValueError(f"Unknown symbol: {key}")
-        if name is None and key in TERRAINS and doc.get("schema") == 2:
-            drawings[key] = None
-            continue
-        if not isinstance(name, str) or not DRAWING.fullmatch(name):
-            raise ValueError(f"Expected a local SVG or PNG filename for {key}")
-        if name not in files:
-            if not path.is_dir():
-                raise ValueError(f"Missing symbol file: {name}")
-            files[name] = _read_file(path / name, ART_LIMIT)
-        drawings[key] = (name, files[name])
-    unexpected = files.keys() - set(doc["symbols"].values())
+        ordinary, rare, denominator = _family_files(key, value, schema)
+        for name in ordinary + rare:
+            if referenced.setdefault(name.casefold(), name) != name:
+                raise ValueError(f"Case collision: {name}")
+            if len(referenced) + len(notices) + 1 > 256:
+                raise ValueError("Too many pack members")
+            if name not in files:
+                if not directory:
+                    raise ValueError(f"Missing symbol file: {name}")
+                files[name] = _read_file(path / name, min(remaining, ART_LIMIT))
+                remaining -= len(files[name])
+        families[key] = ([(n, files[n]) for n in ordinary],
+                         [(n, files[n]) for n in rare], denominator)
+    unexpected = files.keys() - set(referenced.values())
     if unexpected:
         raise ValueError("Undeclared drawings: " + ", ".join(sorted(unexpected)))
-    return doc, drawings, notices
+    return doc, families, notices
 
 
 def _load(path):
@@ -246,7 +288,7 @@ def resolve_pack(selection):
     name = canonical_name(selection) if isinstance(selection, str) else None
     bundled = name in bundled_names()
     path = ASSETS / "packs" / (name + ".zip") if bundled else Path(selection)
-    doc, drawings, notices = _load(path)
+    doc, families, notices = _load(path)
     if bundled and doc.get("name") != name:
         raise ValueError(f"Bundled pack identity mismatch: {name}")
     if bundled and name in BASES:
@@ -254,7 +296,7 @@ def resolve_pack(selection):
         expected = TERRAINS | set(BUILT)
         if name != "bw1981":
             expected.update(EXTRA)
-        if "base" in doc or set(drawings) != expected:
+        if "base" in doc or set(families) != expected:
             raise ValueError(f"Invalid built-in inventory: {name}")
         style = _style(DEFAULT_STYLE, doc.get("style", {}))
         modern = base != "bw1981"
@@ -265,9 +307,16 @@ def resolve_pack(selection):
         base = canonical_name(base)
         parent = resolve_pack(base)
         style = _style(parent["style"], doc.get("style", {}))
-        drawings = parent["drawings"] | drawings
-        modern = parent["modern"] or doc.get("schema") == 2
-    pack = dict(name=name if bundled else "custom", base=base, manifest=doc,
+        families = parent["families"] | families
+        modern = parent["modern"] or doc.get("schema", 1) >= 2
+    drawings = {key: group[0][0] if group[0] else None for key, group in families.items()}
+    counts = dict(pack_schema=doc.get("schema", 1),
+                  drawings=sum(item is not None for item in drawings.values()),
+                  drawing_files=len({item for ordinary, rare, _ in families.values() for item in ordinary + rare}),
+                  variant_features=sum(len(o) + len(r) > 1 for o, r, _ in families.values()),
+                  ordinary_variants=sum(max(0, len(o)-1) for o, _, _ in families.values()),
+                  rare_variants=sum(len(r) for _, r, _ in families.values()))
+    pack = dict(families=families, counts=counts, name=name if bundled else "custom", base=base, manifest=doc,
                 drawings=drawings, notices=notices, style=style, modern=modern,
                 source_kind="bundled" if bundled else "directory" if path.is_dir() else "zip")
     validate_pack(pack)
@@ -279,7 +328,7 @@ def inventory():
     for name in bundled_names():
         pack = resolve_pack(name)
         marks = {key for key, item in pack["drawings"].items() if item is not None}
-        result.append(dict(name=name, palette=pack["native"], drawings=len(marks),
+        result.append(dict(name=name, palette=pack["native"], **pack["counts"],
                            sites=sorted(marks - TERRAINS)))
     return result
 
@@ -293,19 +342,19 @@ def validate_pack(pack):
     style=pack["style"]
     paints = list(style["fills"].values())+[v for v in style.values() if isinstance(v,str)]
     color=any(_chromatic(c) for c in paints)
-    for drawing in pack["drawings"].values():
-        if drawing is None:
-            continue
+    assets = dict.fromkeys(item for ordinary, rare, _ in pack["families"].values()
+                           for item in ordinary + rare)
+    for drawing in assets:
         if drawing[0].endswith(".png"):
             img = _read_png(drawing, pack["modern"])
             if img.mode == "RGBA":
                 r,g,b,_ = img.split()
                 color |= bool(ImageChops.difference(r,g).getbbox() or ImageChops.difference(g,b).getbbox())
         else:
-            art=_read_svg(drawing)[-1]
+            art = _read_svg(drawing, strict=pack["counts"]["pack_schema"] == 3)[-1]
             colored=any(_chromatic(v) for v in re.findall(r'#[0-9A-Fa-f]+',art))
             if colored and not pack["modern"]:
-                raise ValueError("Color SVG replacements require manifest schema 2")
+                raise ValueError("Color SVG replacements require manifest schema 2 or 3")
             color |= colored
     pack["native"]="rgb" if color else "greyscale"
 
@@ -336,26 +385,26 @@ def copy_pack(pack, target):
     doc = pack["manifest"]
     target.mkdir()
     saved = {k:doc[k] for k in ("schema","base","style","license","author","name") if k in doc}
-    saved["symbols"] = {}
+    saved["symbols"] = doc["symbols"]
+    written = set()
     for key in doc["symbols"]:
-        drawing = pack["drawings"][key]
-        if drawing is None:
-            saved["symbols"][key] = None
-            continue
-        name, data = drawing
-        dest = target / (key + Path(name).suffix)
-        if name.endswith(".png"):
-            _read_png(drawing, pack["modern"]).save(dest, format="PNG")
-        else:
-            dest.write_bytes(data)
-        saved["symbols"][key] = dest.name
+        ordinary, rare, _ = pack["families"][key]
+        for name, data in ordinary + rare:
+            if name in written:
+                continue
+            written.add(name)
+            dest = target / name
+            if name.endswith(".png"):
+                _read_png((name, data), pack["modern"]).save(dest, format="PNG")
+            else:
+                dest.write_bytes(data)
     for name, data in pack["notices"].items():
         (target / name).write_bytes(data)
-    (target / "pack.json").write_text(json.dumps(saved, sort_keys=True, allow_nan=False), encoding="utf-8")
+    (target / "pack.json").write_text(json.dumps(saved, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False), encoding="utf-8")
     resolve_pack(target)
 
 
-def _read_svg(drawing, grey=False):
+def _read_svg(drawing, grey=False, strict=False):
     """Read drawing primitives only. Do not pass third-party XML through to a viewer."""
     name, data = drawing
     raw = data.decode("utf-8-sig")
@@ -374,12 +423,16 @@ def _read_svg(drawing, grey=False):
     if not all(math.isfinite(n) and abs(n) <= 1e6 for n in (x, y, w, h)) or min(w, h) < .01:
         raise ValueError(f"Invalid viewBox in {name}")
     root.tag = "g"
+    visible = False
     for node in root.iter():
         node.tag = node.tag.removeprefix("{http://www.w3.org/2000/svg}")
         if node.tag not in {"g", "path", "polygon", "polyline", "rect", "circle", "ellipse", "line"}:
             raise ValueError(f"Unsupported element in {name}: {node.tag}")
         if (node.text or "").strip() or (node.tail or "").strip():
             raise ValueError(f"Unexpected SVG text in {name}")
+        if strict and node.tag == "path" and "d" not in node.attrib:
+            raise ValueError(f"Missing path data in {name}")
+        visible |= node.tag != "g"
         for attr, val in node.attrib.items():
             if attr in {"fill", "stroke"}:
                 ok = val in {"none", "white", "black"} or HEX.fullmatch(val)
@@ -390,8 +443,12 @@ def _read_svg(drawing, grey=False):
             elif attr in {"stroke-width", "x", "y", "width", "height", "rx", "ry", "r",
                           "cx", "cy", "x1", "x2", "y1", "y2"}:
                 ok = re.fullmatch(r"-?\d*\.?\d+", val) and abs(float(val)) <= 1e6
+                if strict and attr in {"stroke-width", "width", "height", "rx", "ry", "r"}:
+                    ok = ok and float(val) >= 0
             elif attr == "d":
                 ok = re.fullmatch(r"[0-9aAcChHlLmMqQsStTvVzZeE.,+\s-]+", val)
+                if strict:
+                    ok = ok and re.match(r"\s*[Mm].", val, re.S)
             elif attr == "points":
                 ok = re.fullmatch(r"[0-9eE.,+\s-]+", val)
             else:
@@ -400,6 +457,8 @@ def _read_svg(drawing, grey=False):
                              "fill-rule": ("evenodd", "nonzero")}.get(attr, ())
             if not ok:
                 raise ValueError(f"Unsupported SVG attribute {attr} in {name}")
+    if strict and not visible:
+        raise ValueError(f"Empty SVG in {name}")
     return x, y, w, h, ET.tostring(root, encoding="unicode")
 
 
@@ -522,6 +581,25 @@ def _frame(out,width,height,d):
     out.append('</g>')
 
 
+def _roll(seed, address, feature, purpose, bound):
+    data = json.dumps([seed, "glyph-v1", address, feature, purpose],
+                      ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    return int.from_bytes(hashlib.sha256(data).digest(), "big") % bound
+
+
+def _choose(family, mode, seed, address, feature):
+    """Use independent draws so the rare pool cannot move rare locations."""
+    ordinary, rare, denominator = family
+    if mode == "auto" and rare and _roll(seed, address, feature, "rare-test", denominator) == 0:
+        i = _roll(seed, address, feature, "rare-index", len(rare))
+        return f"{feature}-r{i+1}", rare[i]
+    if mode != "off" and len(ordinary) > 1:
+        i = _roll(seed, address, feature, "ordinary-index", len(ordinary))
+        if i:
+            return f"{feature}-v{i}", ordinary[i]
+    return feature, ordinary[0]
+
+
 def svg(config, world, pack):
     """The caller must filter sites and labels before passing a player map."""
     files=pack["drawings"]
@@ -549,21 +627,26 @@ def svg(config, world, pack):
             if addr not in sites or rank < sites[addr][0]:
                 sites[addr] = (rank, site)
     marks = {}
+    selected = {}
+    mode = config.get("glyph_variants", "auto")
     for addr, cell in cells.items():
         terrain = cell["terrain"]
         if terrain not in WATER | {"mountains", "volcano"} and cell.get("cover") in {"forest", "jungle"}:
             terrain = cell["cover"]
-        marks[addr] = [terrain] if files[terrain] else []
+        visible = [terrain] if files[terrain] else []
         if addr in sites:
-            marks[addr].append(sites[addr][1]["type"])
+            visible.append(sites[addr][1]["type"])
+        marks[addr] = []
+        for feature in visible:
+            token, drawing = _choose(pack["families"][feature], mode, config.get("seed"), addr, feature)
+            selected[token] = drawing
+            marks[addr].append((feature, token))
 
     out = ['<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
            f'width="{width}" height="{height}" viewBox="0 0 {width} {height}">', '<defs>']
     sizes = {}
-    for name in sorted({key for names in marks.values() for key in names}):
-        if name not in files:
-            raise ValueError(f"Unknown terrain or symbol: {name}")
-        sw, sh, symbol = _symbol(files[name], f"{prefix}-{name}",grey)
+    for name in sorted(selected):
+        sw, sh, symbol = _symbol(selected[name], f"{prefix}-{name}",grey)
         sizes[name] = sw, sh
         out.append(symbol)
     angles = [math.radians(i * 60 + (0 if flat else 30)) for i in range(6)]
@@ -630,7 +713,7 @@ def svg(config, world, pack):
     out.append('<g class="hex-symbols">')
     for a, (x, y) in centers.items():
         pair = len(marks[a]) == 2
-        for i, name in enumerate(marks[a]):
+        for i, (feature, name) in enumerate(marks[a]):
             sx = x + ((i-.5)*.34*w if pair else 0)
             sy = y - .125*h
             sw, sh = sizes[name]
@@ -640,7 +723,7 @@ def svg(config, world, pack):
                     size=min(.64*w/sw,.36*h/sh)
                 else:
                     sy=y
-                    size=min(.68*w/sw,.52*h/sh) if name in TERRAINS else min(.80*d/sw,.54*d/sh)
+                    size=min(.68*w/sw,.52*h/sh) if feature in TERRAINS else min(.80*d/sw,.54*d/sh)
             if a in touched:
                 paper = fills[a] if modern else ("#ededed" if a in water else "#fff")
                 out.append(f'<rect x="{sx-size*sw/2:.3f}" y="{sy-size*sh/2:.3f}" '

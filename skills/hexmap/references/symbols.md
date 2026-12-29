@@ -60,13 +60,13 @@ starting with a lowercase ASCII letter and continuing with lowercase
 letters, digits or hyphens. The ZIP filename itself is unrestricted
 apart from its .zip extension. The contents are flat under that root.
 
-- pack.json is a UTF-8 manifest. Both existing schemas are supported.
+- pack.json is a UTF-8 manifest. All three schemas are supported.
   Include a name for ZIP distribution. Plain directory packs may omit it.
 - Include just the referenced .svg and .png files. A null entry
   represents a fill-only terrain. Omitted keys inherit from the base.
 - Include license.txt and provenance.txt with released artwork. These
   optional inputs must be UTF-8 and are preserved when creating a project.
-- Use stored or DEFLATE entries, up to 32 members including any directory
+- Use stored or DEFLATE entries, up to 256 members including any directory
   entry. Limit the ZIP to 16 MiB and total expanded content to 32 MiB.
   Each text file is limited to 64 KiB and each drawing to 4 MiB.
 - No links, encrypted members, duplicate or case-colliding member names,
@@ -146,7 +146,7 @@ raster (pixel width divided by 300 inches).
 
 ## Color and translucent artwork
 
-Schema 2 manifests add optional base and style. Base defaults to bw1981
+Schema 2 and 3 manifests support optional base and style. Base defaults to bw1981
 and must name one bundled pack. Omitted drawings inherit, while a null
 terrain draws only the fill. The symbols object is required. For example:
 
@@ -231,3 +231,63 @@ at symbol scale. It does not embed or trace museum images.
 - Clearing Autumn Skies over Mountains and Valleys, traditionally attributed to Guo Xi. https://asia-archive.si.edu/object/F1916.538/
 - Yao Yanqing, Traveling through Snow-Covered Mountains. https://www.metmuseum.org/art/collection/search/39549
 - Wang Hui, Snow Clearing: Landscape after Li Cheng. https://www.metmuseum.org/art/collection/search/40021
+
+## Drawing families
+
+Use pack.json schema 3 for optional alternatives. The same logical terrain
+and site IDs work in every pack. The renderer resolves cover and chooses
+the visible site before selecting art. Each local entry replaces its whole
+inherited family. Omission inherits, a string gives one drawing and null
+suppresses a terrain drawing while keeping its fill. A family looks like this.
+
+~~~json
+{
+  "schema": 3,
+  "name": "coast",
+  "symbols": {
+    "sea": {
+      "primary": "sea.svg",
+      "variants": ["sea-02.svg", "sea-03.svg"],
+      "rare": ["sea-rare-01.svg"],
+      "rare_one_in": 256
+    },
+    "hills": "hills.svg",
+    "lake": null
+  }
+}
+~~~
+
+Use a primary and at least one nonempty array. Both arrays are ordered.
+Do not repeat a filename within a family, including across roles or case.
+Each flat filename is at most 255 ASCII characters including the extension.
+Use rare_one_in only with rare. It is an integer of at least 64 and defaults
+to 256. Check every member even if no map happens to use it. Keep animal
+imagery out of primary and ordinary drawings. Reserve a sea monster or
+similar exceptional motif for a rare drawing in an appropriate family.
+Content review is visual. A parser cannot identify subjects from SVG paths.
+
+Hexmap's glyph_variants setting has three values.
+
+- auto uses a single 1/N test per eligible mark. On success it chooses one
+  rare member. Otherwise it chooses from primary and variants together.
+- ordinary uses the same ordinary selection and skips the rare test.
+- off always uses the primary. Single drawings work in every mode.
+
+The versioned selection rule uses the UTF-8 bytes of a compact JSON array
+[seed,"glyph-v1",address,feature,purpose]. Use five strings, a four-digit
+CCRR address, no spaces between tokens, no Unicode normalization and no
+ASCII escaping of non-ASCII text. Use standard JSON escapes for quotes,
+backslashes and control characters as in JSON.stringify. Interpret the full
+SHA-256 digest as an unsigned big-endian integer. Reduce modulo the bound.
+For purpose rare-test the bound is N and zero succeeds. For rare-index
+the bound is the number of rare drawings. For ordinary-index it is one
+plus the length of variants. Index from zero with primary first. Drawing
+order matters. Adding a rare drawing changes no rare locations. Selection
+is independent of filenames, stock, traversal, orientation, audience and
+palette. Adjacent hexes may repeat. A small sea may show no monsters.
+
+See glyph-vectors.json for independent digest and index examples and
+pack.schema.json for the renderer's JSON Schema Draft 2020-12 contract.
+Both are development references and stay outside pack archives. Runtime
+checks also enforce integer spelling, duplicate keys, file availability,
+geometry, archive limits, names and collisions.

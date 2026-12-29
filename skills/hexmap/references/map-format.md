@@ -19,7 +19,7 @@
 
 ## Upgrading a campaign
 
-Hexmap 0.3.0 keeps campaign schema 2. Reading an existing map never
+Hexmap 0.4.0 keeps campaign schema 2. Reading an existing map never
 replaces the campaign's own skill. A new project or explicit copy gets
 one ZIP per bundled pack under skills/hexmap/assets/packs/. For custom
 art, either a directory or a single-pack ZIP produces an editable
@@ -27,7 +27,7 @@ symbols/ directory. Its manifest contains local filenames. The native
 drawings and any supplied license.txt and provenance.txt files stay
 with the project. Keep the original archive for redistribution.
 
-New projects use schema 2. It records canonical symbols, palette policy
+New projects use schema 2. It records canonical symbols, glyph_variants, palette policy
 and stocking_grammar in settings. Compositional projects also store a
 top-level grammar object with the complete validated schema 1 text
 grammar. This snapshot takes precedence over changes to external files
@@ -38,7 +38,7 @@ no external input paths in the saved settings.
 
 Schema 1 remains readable and writable by the new CLI. Keep the original
 bundled skill for replay. Loose renders can change styles. To upgrade or
-persist a pack change, point H to the 0.3.0 script, keep your original,
+persist a pack change, point H to the 0.4.0 script, keep your original,
 and run these from the directory containing old-marches.
 
 ~~~sh
@@ -57,7 +57,7 @@ portable skill and exports are rebuilt. Referenced custom art is packed
 when its pack remains active. Extra source files do not travel. Check
 the warnings and retain the source. Older copies of custom PNGs already
 saved in grey require the original color files to restore their colors.
-The old reader rejects schema 2. To roll back, reopen the original with
+The schema 1 reader rejects schema 2. To roll back, reopen the original with
 its own bundled skill. Later edits to the copy do not propagate back.
 
 To enable compositional prose on the copy, first inspect the dry run.
@@ -201,3 +201,14 @@ sea. A warning requests review rather than deleting the location.
 The version field in the skill frontmatter is authoritative. Keep a
 project's bundled version for repeatability. Refuse an unknown map schema.
 Migrate a separate copy before upgrading a live campaign.
+
+## Stable artwork
+
+A pack's schema is separate from the map's schema. A 0.4 project saves
+glyph_variants in settings and the most recent mode in exports/build.json.
+For a persistent change use copy_as with the new setting. In-place
+regeneration preserves the original setting, including its absence on
+old projects. Reopen new copies with the included 0.4 renderer. The
+custom symbols directory keeps native primaries, ordinary and rare
+alternatives, their original order and notices even when the current
+view uses greyscale or suppresses variation.

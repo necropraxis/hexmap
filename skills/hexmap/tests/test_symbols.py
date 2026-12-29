@@ -33,6 +33,188 @@ def archive(path, members, method=ZIP_DEFLATED):
 
 
 class Symbols(unittest.TestCase):
+    def test_whole_family_inheritance(self):
+        packs = self.out/"packs"
+        shutil.copytree(render.ASSETS/"packs", packs)
+        path = packs/"bw1981.zip"
+        with ZipFile(path) as z:
+            files = {item:z.read(item) for item in z.namelist()}
+        doc = json.loads(files["bw1981/pack.json"])
+        doc["schema"] = 3
+        doc["symbols"]["sea"] = dict(primary=doc["symbols"]["sea"],rare=["extra.svg"])
+        files["bw1981/extra.svg"] = ART.replace(b"#d42", b"#333")
+        files["bw1981/pack.json"] = json.dumps(doc)
+        archive(path,files.items())
+        folder = self.out/"child"
+        folder.mkdir()
+        (folder/"local.svg").write_bytes(ART)
+        with patch.object(render,"ASSETS",self.out):
+            for symbols, rare, visible in [({},1,True),({"sea":None},0,False),({"sea":"local.svg"},0,True)]:
+                (folder/"pack.json").write_text(json.dumps(dict(schema=3,symbols=symbols)))
+                pack = render.resolve_pack(folder)
+                self.assertEqual(pack["counts"]["rare_variants"],rare)
+                self.assertEqual(bool(pack["drawings"]["sea"]),visible)
+
+    def test_cover_and_priority(self):
+        folder = self.out/"p"
+        folder.mkdir()
+        symbols = {}
+        for key in ("hills","forest","mountains","city","tower"):
+            names = [key+str(i)+".svg" for i in range(3)]
+            symbols[key] = dict(primary=names[0],variants=names[1:])
+            for name in names:
+                (folder/name).write_bytes(ART)
+        (folder/"pack.json").write_text(json.dumps(dict(schema=3,symbols=symbols)))
+        pack = render.resolve_pack(folder)
+        cfg = dict(hexmap.DEFAULTS,seed="cover",width=2,height=1,view="player")
+        world = dict(hexes={"0101":dict(terrain="hills",cover="forest"),
+                            "0201":dict(terrain="mountains",cover="forest")},stock={},lines={},
+                     sites={"a":dict(at="0101",type="tower",known=True),
+                            "b":dict(at="0101",type="city",known=False,priority=1)})
+        def uses(data):
+            text = render.svg(cfg,data,pack)
+            return re.findall(r'href="#hm-p-([^"]+)" transform=',text)
+        public = uses(project.public_world(world))
+        self.assertEqual([k.split("-")[0] for k in public], ["forest","tower","mountains"])
+        world["sites"]["b"]["known"] = True
+        updated = uses(project.public_world(world))
+        self.assertTrue(updated[1].startswith("city"))
+        self.assertEqual(public[::2],updated[::2])
+
+    def test_family_contract(self):
+        folder = self.out / "ridge"
+        folder.mkdir()
+        family = dict(primary="p.svg", variants=["a.svg"], rare=["r.svg"])
+        for fn in ("p.svg", "a.svg", "r.svg", "R.svg"):
+            (folder / fn).write_bytes(ART)
+        manifest = folder / "pack.json"
+        def load(value, schema=3):
+            manifest.write_text(json.dumps(dict(name="ridge", schema=schema,
+                                                symbols={"sea": value, "lake": None})))
+            return render.resolve_pack(folder)
+        pack = load(family)
+        self.assertIsNone(pack["drawings"]["lake"])
+        self.assertEqual(pack["drawings"]["sea"][0], "p.svg")
+        self.assertEqual(pack["native"], "rgb")
+        for bad in ({"primary":"p.svg"}, {}, dict(variants=["a.svg"]),
+                    *(family | change for change in [
+                        dict(variants=[]), dict(variants=[None]), dict(rare=[]), dict(variants="p.svg"),
+                        dict(rare=["a.svg"]), dict(variants=["p.svg"]), dict(variants=["a.svg","a.svg"]),
+                        dict(rare=["R.svg","r.svg"]), dict(rare=["../r.svg"]), dict(rare=["lost.svg"]),
+                        dict(rare_one_in=True), dict(rare_one_in=63), dict(rare_one_in=256.0), dict(foo=1)]),
+                    dict(primary="p.svg",variants=["a.svg"],rare_one_in=256)):
+            with self.subTest(value=bad), self.assertRaises(ValueError):
+                load(bad)
+        with self.assertRaises(ValueError):
+            load(family, 2)
+        long_name = "x"*252+".svg"
+        archive(self.out/"long.zip", [("ridge/pack.json",json.dumps(dict(schema=3,name="ridge",
+                symbols={"sea":dict(primary="p.svg",rare=[long_name])}))),
+                ("ridge/p.svg",ART),("ridge/"+long_name,ART)])
+        with self.assertRaises(ValueError):
+            render.resolve_pack(self.out/"long.zip")
+        for fragment in ("", "<path/>", '<circle r="-10"/>', '<path d="15"/>'):
+            (folder/"r.svg").write_text('<svg viewBox="0 0 5 5">'+fragment+'</svg>')
+            with self.assertRaises(ValueError):
+                load(family)
+        (folder/"r.svg").write_text('<svg viewBox="0 0 5 5"><script/></svg>')
+        with self.assertRaises(ValueError):
+            load(family)
+        self.cli("1", "1", "symbols=ridge", "glyph_variants=off", "dry_run=true", ok=False)
+        self.cli("1", "1", "glyph_variants=always", "dry_run=true", ok=False)
+
+    def test_family_zip_limit(self):
+        path = self.out/"ridge.zip"
+        for count in (255, 256):
+            names = [f"f{x}.svg" for x in range(count)]
+            family = dict(primary=names[0],variants=names[1:])
+            doc = PACK | dict(schema=3, symbols={"hills":family})
+            archive(path, [("ridge/pack.json",json.dumps(doc))]+[("ridge/"+n,ART) for n in names])
+            if count == 255:
+                self.assertEqual(render.resolve_pack(path)["counts"]["ordinary_variants"], 254)
+            else:
+                with self.assertRaises(ValueError):
+                    render.resolve_pack(path)
+
+    def test_variant_selection(self):
+        vectors = json.loads((ROOT/"references/glyph-vectors.json").read_text())
+        for v in vectors:
+            self.assertEqual(render._roll(v["seed"],v["address"],v["feature"],v["purpose"],v["bound"]),
+                             v["index"])
+        family = (["p","a","b"], ["r"], 256)
+        more = (family[0], ["r","s"], 256)
+        rare = set()
+        seen = set()
+        for i in range(20000):
+            seed = str(i)
+            def pick(mode, data=family):
+                return render._choose(data,mode,seed,"0101","sea")
+            token, drawing = pick("auto")
+            self.assertEqual(pick("off"), ("sea","p"))
+            self.assertEqual(drawing=="r", pick("auto",more)[1] in ("r","s"))
+            self.assertIn(pick("ordinary")[1], family[0])
+            if drawing=="r":
+                rare.add(i)
+            else:
+                self.assertEqual((token,drawing),pick("ordinary"))
+            seen.add(drawing)
+        self.assertEqual(seen,set("pabr"))
+        self.assertTrue(45 <= len(rare) <= 115,len(rare))
+
+    def test_family_render_and_portability(self):
+        path = self.out/"ridge.zip"
+        png = BytesIO()
+        Image.new("RGBA",(7,6),(160,90,12,85)).save(png,format="PNG")
+        sea = dict(primary="sea.svg", variants=["wave.png"], rare=["whale.svg"], rare_one_in=64)
+        tower = dict(primary="tower.svg",variants=["keep.svg"])
+        doc = PACK | dict(schema=3,symbols=dict(sea=sea, tower=tower))
+        archive(path, [("ridge/pack.json", json.dumps(doc)), ("ridge/wave.png",png.getvalue()),
+                       ("ridge/license.txt","kept")]+[("ridge/"+fn+".svg",ART)
+                       for fn in ("sea","whale","tower","keep")])
+        pack = render.resolve_pack(path)
+        cfg = dict(hexmap.DEFAULTS,seed="repeat",width=30,height=20)
+        cells = {f"{i:02}{j:02}":{"terrain":"sea"} for i in range(1,31) for j in range(1,21)}
+        world = dict(hexes=cells,sites={},stock={},lines={})
+        def selects(options, data):
+            svg = render.svg(cfg | options,data,pack)
+            root = ET.fromstring(svg)
+            ids = [node.get("id") for node in root.iter() if node.get("id")]
+            self.assertEqual(len(set(ids)),len(ids))
+            return re.findall(r'href="#hm-[rp]-(sea[^"]*)"',svg)
+        chosen = selects({},world)
+        self.assertEqual(set(chosen),{"sea","sea-v1","sea-r1"})
+        self.assertEqual(selects({"view":"player","palette":"greyscale","orientation":"pointy-top"},
+                                 dict(world,hexes=dict(reversed(list(cells.items()))))),chosen)
+        self.assertEqual(set(selects({"glyph_variants":"off"},world)),{"sea"})
+        self.assertEqual(set(selects({"glyph_variants":"ordinary"},world)),{"sea","sea-v1"})
+        private = dict(world,sites={"s":dict(type="tower",at="0101",known=False)})
+        self.assertEqual(selects({},private),chosen)
+        self.assertEqual(render.svg(cfg,project.public_world(private),pack),
+                         render.svg(cfg,project.public_world(world),pack))
+        receipt = self.cli("6","5","name=home","symbols=ridge.zip","seed=secret-seed",
+                           "water=1","glyph_variants=ordinary","output=repo","palette=greyscale")
+        self.assertEqual((receipt["schema"],receipt["pack_schema"]),(2,3))
+        path.unlink()
+        src = self.out/"home"
+        self.assertEqual(json.loads((src/"symbols/pack.json").read_text()),doc)
+        self.assertEqual((src/"symbols/license.txt").read_text(),"kept")
+        with Image.open(src/"symbols/wave.png") as im:
+            self.assertEqual(im.getpixel((0,0)),(160,90,12,85))
+        self.assertEqual(json.loads((src/"exports/build.json").read_text())["glyph_variants"],"ordinary")
+        offline = src/"skills/hexmap/scripts/hexmap.py"
+        subprocess.run([sys.executable,offline,"edit","source=home","output=svg"],
+                       cwd=self.out,check=True,capture_output=True)
+        self.assertEqual((src/"exports/referee.svg").read_bytes(),(self.out/"home-referee.svg").read_bytes())
+        public = self.cli("edit","source=home","output=svg,html","view=player")
+        self.assertNotIn("seed",public)
+        for file in self.out.glob("player-map.*"):
+            self.assertNotIn(b"secret-seed",file.read_bytes())
+        self.cli("edit","source=home","copy_as=two","glyph_variants=off")
+        self.assertEqual(self.cli("edit","source=two","output=svg","dry_run=true")["glyph_variants"],"off")
+        self.assertEqual(self.cli("edit","source=two","symbols=bw1981","output=svg","dry_run=true")["glyph_variants"],"auto")
+        self.cli("edit","source=home","regenerate=geography","glyph_variants=off","output=svg")
+        self.assertEqual(json.loads((src/"map.json").read_text())["settings"]["glyph_variants"],"ordinary")
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

@@ -3,12 +3,12 @@ name: hexmap
 description: >-
   Generate, edit, stock and export tabletop RPG wilderness hex maps. Use for
   hexcrawls, old-school B/X regional maps, maps inspired by reference images,
-  referee keys, player handouts, ZIP symbol packs, ink landscapes and existing
+  referee keys, player handouts, ZIP symbol packs, glyph variants, ink landscapes and existing
   hexmap projects.
 license: MIT
 metadata:
   author: necropraxis
-  version: "0.3.0"
+  version: "0.4.0"
 ---
 
 # Hexmap
@@ -52,6 +52,11 @@ source and use the [pack guide](references/symbols.md) for its layout.
 Do not extract an archive into the skill. For a collection of packs,
 select a separate ZIP or directory for one pack.
 
+Use glyph_variants=auto by default. For variation without rare marks use
+glyph_variants=ordinary. For a uniform map use glyph_variants=off. These
+controls affect artwork only. Leave existing single-drawing packs intact.
+Choose a pack with appropriate subjects and inspect custom art visually.
+
 Use symbols=bw1981 for the historical monochrome default, symbols=color1991
 for a flat color atlas or symbols=liguo1072 for an ink-wash map. Use
 palette=greyscale for a temporary monochrome export. Read the
@@ -94,3 +99,6 @@ Read [play guidance](references/wilderness-play.md) for exploration and
 [symbols](references/symbols.md) for custom artwork. Keep personal details
 and original reference files out of the package and exports. Do not fetch
 external art. Do not recreate proprietary game assets or maps.
+
+For tools that exchange packs, see the [manifest schema](references/pack.schema.json)
+and the [selection examples](references/glyph-vectors.json).

@@ -17,7 +17,7 @@ The CLI validates source settings and controls generation order. Generation
 precedes requested edits. Preserve old rolls separately from text expansion.
 Project owns the snapshot, overlays, notes, export staging and packaging.
 Render resolves directories and single-pack ZIPs into the same validated
-drawing data. Only render interprets pack members, inheritance, color
+drawing families. Only render interprets pack members, selection, inheritance, color
 and notices. Project copies whole bundled archives through its allowlist
 and asks render to persist custom overrides as editable native art. Filter the player world
 in project before invoking render. Native art remains independent of the

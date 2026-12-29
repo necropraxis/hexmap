@@ -1,0 +1,110 @@
+[
+  {
+    "seed": "island",
+    "address": "0101",
+    "feature": "sea",
+    "purpose": "ordinary-index",
+    "bound": 5,
+    "sha256": "5d189b692e8692bb57f48a8d15966462dd0fa3f1569367390ba0b1dce7499fb2",
+    "index": 1
+  },
+  {
+    "seed": "island",
+    "address": "0101",
+    "feature": "sea",
+    "purpose": "rare-index",
+    "bound": 3,
+    "sha256": "62e52f00f1d7926bbe9a38fe5f94dcb5c2aed2cab3a499fba3d9cba8405aee33",
+    "index": 2
+  },
+  {
+    "seed": "island",
+    "address": "0101",
+    "feature": "sea",
+    "purpose": "rare-test",
+    "bound": 256,
+    "sha256": "cd1c70152b101b9e751b2570f28085be8381c8385391f323c69be2067dd4be57",
+    "index": 87
+  },
+  {
+    "seed": "snow☃",
+    "address": "9911",
+    "feature": "forest",
+    "purpose": "ordinary-index",
+    "bound": 5,
+    "sha256": "b91fefb7c8b65d967af3b85d1384e8e41c3206d76a6cd6ac4e7457854238cafd",
+    "index": 1
+  },
+  {
+    "seed": "snow☃",
+    "address": "9911",
+    "feature": "forest",
+    "purpose": "rare-index",
+    "bound": 3,
+    "sha256": "2128852f90e973aa1e6c147692bd1426aec0ccfd65adf37a9181f136e3e49cbb",
+    "index": 0
+  },
+  {
+    "seed": "snow☃",
+    "address": "9911",
+    "feature": "forest",
+    "purpose": "rare-test",
+    "bound": 256,
+    "sha256": "1fa0793c635911d03a87f5d6bcf453550085bf0e81b7b07dadf73beb2e04a69a",
+    "index": 154
+  },
+  {
+    "seed": "\"\\\n",
+    "address": "0209",
+    "feature": "red-tower",
+    "purpose": "ordinary-index",
+    "bound": 5,
+    "sha256": "ca6d96361d761ffbc0f4683cd7bd07c2eae0f51cb487e02ddce5866a8a901889",
+    "index": 1
+  },
+  {
+    "seed": "\"\\\n",
+    "address": "0209",
+    "feature": "red-tower",
+    "purpose": "rare-index",
+    "bound": 3,
+    "sha256": "04116034cec61a4370d29562fd57b08a61f73662d0f3ba1f2e83b431fac390ed",
+    "index": 1
+  },
+  {
+    "seed": "\"\\\n",
+    "address": "0209",
+    "feature": "red-tower",
+    "purpose": "rare-test",
+    "bound": 256,
+    "sha256": "0b3fcdfbba36385e20c27b0d4c1b70255510a9abde28dbe4ac39d1a0b599524e",
+    "index": 78
+  },
+  {
+    "seed": "pass",
+    "address": "1214",
+    "feature": "sea",
+    "purpose": "ordinary-index",
+    "bound": 5,
+    "sha256": "41cbf87e65259c71561300792cc0bc46a2c1b0aac65c3a260183a33fcbe63416",
+    "index": 1
+  },
+  {
+    "seed": "pass",
+    "address": "1214",
+    "feature": "sea",
+    "purpose": "rare-index",
+    "bound": 3,
+    "sha256": "2f678ca256bf641cf27e9c7ed2cfc7c62741a5dd184ce82b70dc2738d2d30b33",
+    "index": 1
+  },
+  {
+    "seed": "pass",
+    "address": "1214",
+    "feature": "sea",
+    "purpose": "rare-test",
+    "bound": 256,
+    "sha256": "693d51e6f039c6a0ca324996f1e09af71548c526ed945d4863b412666aaf225b",
+    "index": 91
+  }
+]

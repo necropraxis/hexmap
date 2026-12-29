@@ -12,11 +12,12 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = re.search(r'^  version: "([^"]+)"', (ROOT / "SKILL.md").read_text(encoding="utf-8"), re.M)[1]
 DEFAULTS = dict(width=53, height=34, orientation="flat-top", addressing="CCRR",
-                palette="auto", view="referee", symbols="bw1981", stocking_grammar="classic",
+                palette="auto", glyph_variants="auto", view="referee", symbols="bw1981", stocking_grammar="classic",
                 geography="realistic", water=0.25, climate="temperate", relief="mixed",
                 stocking="none", hex_px=150, strength=0.65, fit="contain", invert=False)
 LAND = "plains hills mountains forest marsh desert tundra jungle badlands volcano".split()
 ENUMS = {
+    "glyph_variants": "auto ordinary off",
     "action": "generate edit", "orientation": "flat-top pointy-top", "palette": "auto greyscale",
     "view": "referee player fog-of-war", "stocking": "none bx", "addressing": "CCRR",
     "geography": "realistic tectonic islands biome reference", "climate": "cold temperate hot dry",
@@ -40,6 +41,7 @@ hexmap --request request.json    (or --request - for stdin)
   edit source=PROJECT [changes=JSON] [regenerate=geography,stocking]
   view=referee|player  orientation=flat|pointy  stocking=none|bx
   symbols=bw1981|color1991|liguo1072|DIR|FILE.zip  palette=auto|greyscale
+  glyph_variants=auto|ordinary|off
   --list-symbols lists bundled packs, native palettes, drawing counts and sites
   stocking_grammar=classic|wilderness|FILE  edit source=PROJECT copy_as=SLUG
   geography=realistic|islands|tectonic|biome|reference  reference_image=FILE
@@ -181,7 +183,7 @@ def prepare(raw):
     if edit and "name" in r:
         raise ValueError("An existing project cannot be renamed with edit")
     if "copy_as" in r:
-        if not edit or set(r)-{"action","source","copy_as","symbols","palette","hex_px","destination","dry_run","output"}:
+        if not edit or set(r)-{"action","source","copy_as","symbols","palette","glyph_variants","hex_px","destination","dry_run","output"}:
             raise ValueError("copy_as requires an edit with only presentation and destination options")
         if r.setdefault("output",["repo"]) != ["repo"]:
             raise ValueError("Use output=repo for copy_as")
@@ -247,13 +249,14 @@ def request(raw):
             raise ValueError("Invalid stored symbol identifier")
         if settings.get("stocking_grammar","classic") not in {"classic","custom","wilderness"}:
             raise ValueError("Invalid stored grammar identifier")
-        if doc["schema"]==1 and (settings["symbols"] not in ("bw1981","custom") or
+        if doc["schema"]==1 and ("glyph_variants" in settings or settings["symbols"] not in ("bw1981","custom") or
                 "grammar" in doc or "stocking_grammar" in settings):
             raise ValueError("Incompatible schema 1 settings")
         if "symbols" in r and (r["symbols"] != settings["symbols"] or r["symbols"]=="custom"):
             if not copy and (r.get("changes") or regen or "repo" in r.get("output",["repo"] if r.get("view")!="player" else ["png"])):
                 raise ValueError("Use copy_as or a loose export to change symbol packs")
             r.setdefault("palette","auto")
+            r.setdefault("glyph_variants","auto")
         for k in ("width","height","orientation"):
             if k in r and r[k] != settings[k]:
                 raise ValueError(f"Changing {k} requires a new project")
@@ -309,6 +312,10 @@ def request(raw):
         if src and not copy:
             doc["settings"]["hex_px"]=settings.get("hex_px",cfg["hex_px"])
             doc["settings"]["palette"]=settings.get("palette","auto")
+            if "glyph_variants" in settings and doc["schema"] == 2:
+                doc["settings"]["glyph_variants"] = settings["glyph_variants"]
+            else:
+                doc["settings"].pop("glyph_variants", None)
         if cfg["symbols"] not in render.bundled_names():
             doc["settings"]["symbols"]="custom"
         if doc["schema"]==1:
